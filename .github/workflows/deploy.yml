@@ -1,0 +1,19 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.DEPLOY_TRIGGER_TOKEN }}
+    steps:
+      - if: env.GH_TOKEN == ''
+        run: echo "::notice::DEPLOY_TRIGGER_TOKEN is not set, so nothing was deployed."
+
+      - if: env.GH_TOKEN != ''
+        run: gh workflow run ci.yml --repo johshe81/SeaDog --ref main -f sha=${{ github.sha }}

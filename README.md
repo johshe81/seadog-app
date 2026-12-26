@@ -47,3 +47,7 @@ npm test
 ## Mobile builds
 
 Mobile builds connect to the server in `frontend/.env.mobile`. To use your own server, change that address and the `hostname` in `frontend/capacitor.config.ts`, then run `npm run mobile` in `frontend`.
+
+## License
+
+[MIT](LICENSE). Bundled third-party files keep their own licenses.
