@@ -1,0 +1,12 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding-top: var(--space-2);
+}

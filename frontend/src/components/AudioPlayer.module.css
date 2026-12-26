@@ -1,0 +1,85 @@
+.player {
+  display: flex;
+  flex-direction: column;
+  width: min(32rem, 100%);
+  margin-inline: auto;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+}
+
+.timeline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.controls {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-1);
+}
+
+.progress {
+  flex: 1;
+  min-width: 0;
+  height: var(--control-h-small);
+  margin: 0;
+  background: none;
+  cursor: pointer;
+  appearance: none;
+}
+
+.progress::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--accent) var(--played), var(--border) var(--played));
+}
+
+.progress::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--accent) var(--played), var(--border) var(--played));
+}
+
+.progress::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border: none;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.progress::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: none;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.progress:focus-visible {
+  outline: 2px solid var(--accent);
+  box-shadow: var(--focus-glow);
+  outline-offset: 2px;
+}
+
+.time {
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}

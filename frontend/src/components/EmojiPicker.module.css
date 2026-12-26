@@ -1,0 +1,92 @@
+.trigger {
+  anchor-name: --emoji-picker;
+}
+
+.popover {
+  box-sizing: border-box;
+  position-anchor: --emoji-picker;
+  position-area: top span-left;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(22rem, calc(100vw - 2rem));
+  height: min(26rem, 60dvh);
+  margin: 0 0 var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.popover:popover-open {
+  display: flex;
+}
+
+.search {
+  display: flex;
+}
+
+.search > input {
+  flex: 1;
+}
+
+.tabs {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+}
+
+.tabs > .emoji {
+  font-size: 1.25rem;
+}
+
+/* position: relative makes section offsetTop relative to the scroller, for the category tabs. */
+.scroller {
+  position: relative;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.scroller > p {
+  margin: var(--space-2) 0;
+}
+
+.label {
+  position: sticky;
+  top: 0;
+  padding-top: var(--space-1);
+  background: var(--bg);
+}
+
+.label > h3 {
+  margin-bottom: var(--space-1);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(2.5rem, 1fr));
+}
+
+.emoji {
+  min-width: 2.25rem;
+  height: 2.5rem;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.emoji:hover,
+.emoji:focus-visible {
+  background: var(--selected);
+}
+
+.emoji:focus-visible {
+  outline: 2px solid var(--accent);
+  box-shadow: var(--focus-glow);
+  outline-offset: -2px;
+}

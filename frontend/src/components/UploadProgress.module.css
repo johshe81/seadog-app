@@ -1,0 +1,35 @@
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 10rem;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-md);
+}
+
+.line svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+/* A track in a faint mix of the text color, filled to the share already sent. */
+.bar {
+  height: 3px;
+  border-radius: 999px;
+  background:
+    linear-gradient(currentColor, currentColor) 0 0 / calc(var(--done) * 100%) 100% no-repeat,
+    color-mix(in srgb, currentColor 20%, transparent);
+  transition: background-size var(--m-in) ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar {
+    transition: none;
+  }
+}

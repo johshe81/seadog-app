@@ -1,0 +1,19 @@
+.bar {
+  height: var(--control-h);
+  border-radius: var(--radius-sm);
+  background: var(--border);
+}
+
+.text {
+  height: 1lh;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bar {
+    animation: pulse 1s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes pulse {
+  to { opacity: 0.4; }
+}

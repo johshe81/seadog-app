@@ -1,0 +1,12 @@
+.row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.row > input {
+  flex: 1;
+}
+
+.yourself {
+  margin-bottom: var(--space-4);
+}

@@ -1,0 +1,338 @@
+.create {
+  margin-left: auto;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding-block: var(--space-2);
+}
+
+.views,
+.steps {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Grows into the rest of the row so the title beside it has room while it's dragged in. */
+.range {
+  flex: 1;
+  overflow-x: clip;
+  white-space: nowrap;
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+/* Day and week: a header row of days over a scrolling grid of 30-minute slots. */
+.timeGrid {
+  --slot-h: 1.5rem;
+  --hours-w: 3rem;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+}
+
+.heads,
+.scroller {
+  display: grid;
+  grid-template-columns: var(--hours-w) repeat(var(--days), minmax(0, 1fr));
+}
+
+/* Saves room for the grid's scrollbar, so the days line up with the columns under them. */
+.heads {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+  font-size: var(--text-xs);
+  color: var(--muted);
+  text-align: center;
+}
+
+.heads::before {
+  content: "";
+}
+
+.heads > div {
+  padding-block: var(--space-2);
+}
+
+.heads > .today {
+  background: var(--hover);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.scroller {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.hours {
+  display: grid;
+  grid-auto-rows: calc(2 * var(--slot-h));
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.hours > span {
+  translate: 0 -0.5em;
+}
+
+.hours > span:first-child {
+  visibility: hidden;
+}
+
+.column {
+  position: relative;
+  display: grid;
+  grid-auto-rows: var(--slot-h);
+  border-left: 1px solid var(--border);
+}
+
+.slot {
+  padding: 0;
+  border: none;
+  border-top: 1px solid var(--border);
+  background: none;
+  cursor: pointer;
+}
+
+.slot:nth-child(even) {
+  border-top-style: dotted;
+  border-top-color: color-mix(in srgb, var(--border) 60%, transparent);
+}
+
+.slot:hover {
+  background: var(--hover);
+}
+
+/* Title first, then the time under it while there's room. */
+.event,
+.chip {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0 var(--space-1);
+  border: none;
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  background: light-dark(#d9d9d9, #2c2c2c);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-xs);
+  text-align: left;
+  cursor: pointer;
+}
+
+/* In slot heights rather than percentages, so events line up with the slots however tall the column resolves. */
+.event {
+  position: absolute;
+  top: calc(var(--from) * var(--slot-h));
+  height: calc(var(--slots) * var(--slot-h));
+  left: calc(var(--lane) * 100% / var(--lanes) + 2px);
+  width: calc(100% / var(--lanes) - 4px);
+  /* A line that doesn't fit wraps into a second, full-width column, which is clipped: no half-shown time. */
+  flex-wrap: wrap;
+  column-gap: var(--space-2);
+  overflow: hidden;
+  padding-block: 2px;
+}
+
+.event:hover,
+.chip:hover {
+  background: light-dark(#cdcdcd, #383838);
+}
+
+.event:focus-visible,
+.chip:focus-visible,
+.date:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* An invite the user hasn't answered, or declined. */
+.draft {
+  border: 1px dashed var(--field-border);
+  border-left-width: 3px;
+  background: var(--bg);
+  color: var(--muted);
+  font-style: italic;
+}
+
+.time,
+.title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.time {
+  color: var(--muted);
+}
+
+.event > :is(.title, .time) {
+  width: 100%;
+}
+
+.title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+/* Month: whole weeks; a day's number opens it in the day view. */
+.month {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-auto-rows: auto;
+  align-content: start;
+  overflow-y: auto;
+  border-top: 1px solid var(--border);
+}
+
+.weekday {
+  padding: var(--space-2) 0;
+  font-size: var(--text-xs);
+  color: var(--muted);
+  text-align: center;
+}
+
+.cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  min-height: 6rem;
+  padding: 2px 2px var(--space-1);
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.cell:nth-child(7n + 1) {
+  border-left: none;
+}
+
+.cell:hover {
+  background: var(--hover);
+}
+
+.date {
+  align-self: start;
+  min-width: 1.75rem;
+  padding: 0 var(--space-1);
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.date:hover {
+  background: var(--hover);
+}
+
+.chip {
+  padding-block: 1px;
+}
+
+.outside .date {
+  color: var(--muted);
+}
+
+.today .date {
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+.more {
+  pointer-events: none;
+  padding-inline: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 700px) {
+  .timeGrid {
+    --hours-w: 2.5rem;
+  }
+
+  .cell {
+    min-height: 4.5rem;
+  }
+
+  .chip .time {
+    display: none;
+  }
+}
+
+/* Catches swipes and clips the grid while it's dragged sideways; vertical pans and pinches stay the browser's. */
+.swipe {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-x: clip;
+  touch-action: pan-y pinch-zoom;
+}
+
+.track {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.peek {
+  position: absolute;
+  inset-block: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Above the events, so it shows where now falls inside one. */
+.now {
+  position: absolute;
+  top: calc(var(--at) * var(--slot-h));
+  inset-inline: 0;
+  z-index: 1;
+  margin: 0;
+  overflow: visible;
+  border: none;
+  border-top: 2px solid var(--accent);
+  pointer-events: none;
+}
+
+.now::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}

@@ -1,0 +1,31 @@
+/* Sized from the GIF's known ratio, so the thread doesn't jump as lazy GIFs load and narrow screens don't letterbox them. */
+.gif > img,
+.gif > canvas {
+  display: block;
+  width: calc(10rem * var(--ratio));
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: var(--ratio);
+  border-radius: var(--radius-lg);
+  -webkit-touch-callout: none;
+}
+
+.gif > [hidden] {
+  display: none;
+}
+
+/* A pulsing box in the GIF's shape until it loads, instead of the browser's broken-image icon. */
+.loading {
+  composes: bar from './Skeleton.module.css';
+}
+
+.gif.loading {
+  width: fit-content;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-lg);
+}
+
+.loading > img {
+  opacity: 0;
+}

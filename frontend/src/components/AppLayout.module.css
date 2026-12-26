@@ -1,0 +1,56 @@
+.layout {
+  display: grid;
+  /* minmax(0, …): a plain 1fr grows to fit unwrappable content (long chat titles) instead of clipping it. */
+  grid-template-columns: 20rem minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100%;
+  background: var(--panel);
+  color: var(--text);
+}
+
+.side {
+  display: grid;
+  min-height: 0;
+}
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--space-4);
+  background: var(--bg);
+}
+
+.player {
+  grid-column: 1 / -1;
+  padding: var(--space-2) var(--space-4) max(var(--space-2), env(safe-area-inset-bottom));
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Keep in sync with the matchMedia query in App.tsx. */
+@media (max-width: 700px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .layout {
+    background: var(--bg);
+  }
+
+  .player {
+    border-top: 1px solid var(--border);
+  }
+
+  .showPane > .side,
+  .showList > .pane {
+    display: none;
+  }
+}

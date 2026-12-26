@@ -1,0 +1,28 @@
+.bubble {
+  box-sizing: border-box;
+  list-style: none;
+  height: 3.5rem;
+  max-width: min(80%, 40rem);
+  border-radius: var(--radius-lg);
+  background: var(--border);
+}
+
+.mine {
+  align-self: flex-end;
+  margin-left: auto;
+}
+
+.theirs {
+  align-self: flex-start;
+  margin-bottom: var(--space-2);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bubble {
+    animation: pulse 1s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes pulse {
+  to { opacity: 0.4; }
+}

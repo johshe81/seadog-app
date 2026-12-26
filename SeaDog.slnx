@@ -1,0 +1,9 @@
+<Solution>
+  <Project Path="SeaDog.AppHost/SeaDog.AppHost.csproj" />
+  <Project Path="SeaDog.Server/SeaDog.Server.csproj" />
+  <Project Path="SeaDog.Server.Tests/SeaDog.Server.Tests.csproj" />
+  <Project Path="frontend/frontend.esproj">
+    <Build />
+    <Deploy />
+  </Project>
+</Solution>

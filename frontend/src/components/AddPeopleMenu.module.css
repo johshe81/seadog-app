@@ -1,0 +1,41 @@
+.menu {
+  flex: none;
+  margin-left: auto;
+}
+
+.trigger {
+  anchor-name: --add-people;
+}
+
+.popover {
+  box-sizing: border-box;
+  position-anchor: --add-people;
+  position-area: bottom span-left;
+  max-height: min(24rem, 60dvh);
+  width: min(20rem, calc(100vw - 2rem));
+  margin: var(--space-1) 0 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.row {
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.row > input {
+  flex: 1;
+}
+
+.popover > p,
+.popover > .list {
+  margin: 0;
+}
+
+.popover > p:has(+ .row) {
+  margin-bottom: var(--space-2);
+}

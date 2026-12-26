@@ -1,0 +1,26 @@
+.note {
+  margin-block: 1em;
+  font-size: var(--text-sm);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.error {
+  margin-block: var(--space-2);
+  color: var(--error);
+}
+
+.success {
+  margin-block: var(--space-2);
+  color: var(--success);
+}
+
+.center {
+  display: grid;
+  place-items: center;
+  min-height: 100%;
+  margin: 0;
+  text-align: center;
+}

@@ -1,0 +1,24 @@
+/* button.title outranks Button's own .link styles. */
+button.title {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+  text-decoration: none;
+}
+
+button.title:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.placeholder {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.input {
+  width: min(100%, 32rem);
+  text-align: center;
+}

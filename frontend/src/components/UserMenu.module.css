@@ -1,0 +1,65 @@
+.trigger {
+  anchor-name: --user-menu;
+}
+
+.menu .item {
+  box-sizing: border-box;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--control-h);
+  padding: var(--space-2) var(--space-3);
+  color: var(--text);
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.menu .item:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.menu svg {
+  flex: none;
+}
+
+.popover {
+  box-sizing: border-box;
+  position-anchor: --user-menu;
+  position-area: top;
+  width: anchor-size(width);
+  margin: 0 0 var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* Same pending marker as unread chats in ChatList. */
+.unread {
+  font-weight: 700;
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.marker {
+  display: flex;
+  color: var(--accent);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

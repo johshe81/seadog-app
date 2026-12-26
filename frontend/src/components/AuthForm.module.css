@@ -1,0 +1,78 @@
+.center {
+  display: grid;
+  place-items: center;
+  min-height: 100%;
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: min(22rem, calc(100vw - 2rem));
+  padding: var(--space-8);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+}
+
+.card h1 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  color: var(--accent);
+  font-size: var(--text-xl);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.card h1::after {
+  content: "_";
+  content: "_" / "";
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card h1::after {
+    animation: blink 1s step-end 4;
+  }
+}
+
+@keyframes blink {
+  50% { opacity: 0; }
+}
+
+.card h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.card label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.card .remember {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.remember input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.qr {
+  align-self: center;
+  width: 12rem;
+  height: 12rem;
+  border-radius: var(--radius-sm);
+}

@@ -1,0 +1,16 @@
+.vs/
+bin/
+obj/
+*.user
+node_modules/
+/SeaDog.AppHost/appsettings.Development.json
+/SeaDog.Server/appsettings.Development.json
+.env
+.idea/
+.vscode/
+/.claude/skills/design-taste-frontend/
+/skills-lock.json
+.playwright-mcp/
+/.claude/worktrees/
+/.claude/skills/react-patterns/
+/.claude/skills/web-design-guidelines/

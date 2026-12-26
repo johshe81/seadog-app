@@ -1,0 +1,317 @@
+@Server_HostAddress = https://localhost:7404
+# Fill these from the responses as you go.
+@alice = 00000000-0000-0000-0000-000000000000
+@bob = 00000000-0000-0000-0000-000000000000
+@chat = 00000000-0000-0000-0000-000000000000
+@token = paste-an-invite-id
+
+### Request an invite
+POST {{Server_HostAddress}}/api/invites
+Content-Type: application/json
+
+{ "email": "alice@example.com" }
+
+### Look up an invite link (token = approved invite id, or the admin setup token)
+GET {{Server_HostAddress}}/api/invites/{{token}}
+
+### Register with an invite link token. Passwords and keys come from the client's e2e.ts: "password" is the derived auth key.
+POST {{Server_HostAddress}}/api/users
+Content-Type: application/json
+
+{ "token": "{{token}}", "email": "alice@example.com", "password": "auth key", "name": "Alice", "keys": { "publicKey": "...", "wrappedKey": "...", "recoveryWrappedKey": "...", "recoveryAuth": "..." } }
+
+### Admin: list pending and approved invites
+GET {{Server_HostAddress}}/api/invites
+
+### Admin: approve / deny an invite
+POST {{Server_HostAddress}}/api/invites/{{token}}/approve
+
+###
+POST {{Server_HostAddress}}/api/invites/{{token}}/deny
+
+### Admin: block / unblock / delete a user
+POST {{Server_HostAddress}}/api/users/{{bob}}/block
+
+###
+POST {{Server_HostAddress}}/api/users/{{bob}}/unblock
+
+###
+DELETE {{Server_HostAddress}}/api/users/{{bob}}
+
+### Admin: issue a one-time password reset link token / make the user set up 2FA again
+POST {{Server_HostAddress}}/api/users/{{bob}}/reset-password
+###
+POST {{Server_HostAddress}}/api/users/{{bob}}/reset-2fa
+
+### Admin: turn 2FA off (password-only login, e.g. test users) or back on
+POST {{Server_HostAddress}}/api/users/{{bob}}/two-factor
+Content-Type: application/json
+
+{ "on": false }
+
+### Choose a new password with a reset link token
+POST {{Server_HostAddress}}/api/password-resets
+Content-Type: application/json
+
+{ "token": "{{resetToken}}", "email": "alice@example.com", "password": "auth key", "keys": { "publicKey": "...", "wrappedKey": "...", "recoveryWrappedKey": "...", "recoveryAuth": "..." } }
+
+### Admin: statistics
+GET {{Server_HostAddress}}/api/statistics
+
+### Login: answers { step: "setup", secret, uri } or { step: "code" }; send again with the code (and the secret when setting up) to get the auth cookie
+POST {{Server_HostAddress}}/api/users/login
+Content-Type: application/json
+
+{ "email": "alice@example.com", "password": "correct horse", "code": "123456" }
+
+### Change your own password
+POST {{Server_HostAddress}}/api/users/me/password
+Content-Type: application/json
+
+{ "currentPassword": "auth key", "newPassword": "new auth key", "wrappedKey": "..." }
+
+### Get the private key wrapped with the recovery code (recoveryAuth is derived from the code)
+POST {{Server_HostAddress}}/api/users/recovery-key
+Content-Type: application/json
+
+{ "email": "alice@example.com", "recoveryAuth": "..." }
+
+### Set a new password with the recovery code, keeping the private key and replacing the used code
+POST {{Server_HostAddress}}/api/users/recover
+Content-Type: application/json
+
+{ "email": "alice@example.com", "recoveryAuth": "...", "password": "new auth key", "wrappedKey": "...", "recoveryWrappedKey": "...", "newRecoveryAuth": "...", "code": "123456" }
+
+### Get a new recovery code (the old one stops working; the owner gets a push alert)
+POST {{Server_HostAddress}}/api/users/me/recovery-code
+Content-Type: application/json
+
+{ "currentPassword": "auth key", "recoveryWrappedKey": "...", "recoveryAuth": "..." }
+
+### Search users
+GET {{Server_HostAddress}}/api/users?q=example
+
+### Search your friends (email or name)
+GET {{Server_HostAddress}}/api/users/me/friends?q=bob
+
+### Add friend (mutual)
+POST {{Server_HostAddress}}/api/users/{{alice}}/friends
+Content-Type: application/json
+
+{ "friendId": "{{bob}}" }
+
+### Start a new chat with a friend; keys is the chat key sealed to both public keys (call again for another chat)
+POST {{Server_HostAddress}}/api/users/{{alice}}/chats
+Content-Type: application/json
+
+{ "friendId": "{{bob}}", "keys": { "{{alice}}": { "sealed": "...", "publicKey": "..." }, "{{bob}}": { "sealed": "...", "publicKey": "..." } } }
+
+### Add a friend to a chat (makes it a group chat), starting a new chat key and re-encrypting the title for it
+POST {{Server_HostAddress}}/api/chats/{{chat}}/participants/{{bob}}
+Content-Type: application/json
+
+{ "epoch": 0, "keys": { "{{alice}}": { "sealed": "...", "publicKey": "..." }, "{{bob}}": { "sealed": "...", "publicKey": "..." } }, "title": "" }
+
+### Replace the chat key after someone reset their password (GetChat's needsNewKey)
+POST {{Server_HostAddress}}/api/chats/{{chat}}/keys
+Content-Type: application/json
+
+{ "epoch": 1, "keys": { "{{alice}}": { "sealed": "...", "publicKey": "..." } }, "title": "" }
+
+### Send message
+POST {{Server_HostAddress}}/api/chats/{{chat}}/messages
+Content-Type: application/json
+
+{ "text": "ciphertext", "epoch": 0 }
+
+### Send a message with a link preview (title is ciphertext; imageId from link-images)
+POST {{Server_HostAddress}}/api/chats/{{chat}}/messages
+Content-Type: application/json
+
+{ "text": "ciphertext", "epoch": 0, "preview": { "title": "ciphertext", "imageId": "00000000-0000-0000-0000-000000000000" } }
+
+### Upload an encrypted link preview image (JPEG, field name "file"); returns its id
+POST {{Server_HostAddress}}/api/chats/{{chat}}/link-images?epoch=0
+Content-Type: multipart/form-data; boundary=b
+
+--b
+Content-Disposition: form-data; name="file"; filename="file"
+Content-Type: image/jpeg
+
+ciphertext
+--b--
+
+### Send an encrypted file (field name must be "file", its Content-Type the original file's; name is the encrypted file name)
+POST {{Server_HostAddress}}/api/chats/{{chat}}/attachments?epoch=0&name=ciphertext
+Content-Type: multipart/form-data; boundary=b
+
+--b
+Content-Disposition: form-data; name="file"; filename="photo.jpg"
+Content-Type: image/jpeg
+
+< ./photo.jpg
+--b--
+
+### Download an attachment (id from the message's attachment in Chat history)
+GET {{Server_HostAddress}}/api/chats/{{chat}}/attachments/00000000-0000-0000-0000-000000000000
+
+### Delete an attachment you sent
+DELETE {{Server_HostAddress}}/api/chats/{{chat}}/attachments/00000000-0000-0000-0000-000000000000
+
+### Like the other person's message (0 = first message in the chat)
+POST {{Server_HostAddress}}/api/chats/{{chat}}/messages/0/likes
+
+### Tell the others you're typing (send every few seconds while typing)
+POST {{Server_HostAddress}}/api/chats/{{chat}}/typing
+
+### Edit your own text message (within 3 minutes of sending)
+PUT {{Server_HostAddress}}/api/chats/{{chat}}/messages/0
+Content-Type: application/json
+
+{ "text": "ciphertext with the message's epoch" }
+
+### Add the link preview to your own message once it's ready (within 3 minutes of sending)
+PUT {{Server_HostAddress}}/api/chats/{{chat}}/messages/0/preview
+Content-Type: application/json
+
+{ "title": "ciphertext with the message's epoch", "imageId": null }
+
+### Remove your like
+DELETE {{Server_HostAddress}}/api/chats/{{chat}}/messages/0/likes
+
+### Rename chat (blank goes back to the first message)
+PUT {{Server_HostAddress}}/api/chats/{{chat}}/title
+Content-Type: application/json
+
+{ "title": "ciphertext", "epoch": 0 }
+
+### Chat history
+GET {{Server_HostAddress}}/api/chats/{{chat}}
+
+### Mark chat read
+POST {{Server_HostAddress}}/api/chats/{{chat}}/read
+
+### Current user + friends
+GET {{Server_HostAddress}}/api/users/me
+
+### Set display name (blank clears it)
+POST {{Server_HostAddress}}/api/users/me/name
+Content-Type: application/json
+
+{ "name": "Alice" }
+
+###
+
+POST {{Server_HostAddress}}/api/users/me/avatar
+Content-Type: multipart/form-data; boundary=b
+
+--b
+Content-Disposition: form-data; name="file"; filename="me.jpg"
+Content-Type: image/jpeg
+
+< ./me.jpg
+--b--
+
+###
+
+GET {{Server_HostAddress}}/api/users/{{userId}}/avatars/{{avatarId}}
+
+### Pick a photo for a friend that only you see
+POST {{Server_HostAddress}}/api/users/me/friends/{{friendId}}/avatar
+Content-Type: multipart/form-data; boundary=b
+
+--b
+Content-Disposition: form-data; name="file"; filename="friend.jpg"
+Content-Type: image/jpeg
+
+< ./friend.jpg
+--b--
+
+###
+
+GET {{Server_HostAddress}}/api/users/me/friends/{{friendId}}/avatars/{{avatarId}}
+
+### Back to the friend's own photo
+DELETE {{Server_HostAddress}}/api/users/me/friends/{{friendId}}/avatar
+
+### My chats
+GET {{Server_HostAddress}}/api/chats
+
+### Logout
+POST {{Server_HostAddress}}/api/users/logout
+
+### Web Push public key
+GET {{Server_HostAddress}}/api/push/key
+
+### Register a push subscription (values come from PushSubscription.toJSON() in the browser)
+POST {{Server_HostAddress}}/api/push/subscriptions
+Content-Type: application/json
+
+{ "endpoint": "https://fcm.googleapis.com/fcm/send/...", "p256dh": "...", "auth": "..." }
+
+### Build version
+GET {{Server_HostAddress}}/api/version
+
+### Android APK download link (needs GitHub__Token)
+GET {{Server_HostAddress}}/api/app/android-apk
+
+### Register an FCM token (from @capacitor/push-notifications 'registration' in the Android app)
+POST {{Server_HostAddress}}/api/push/fcm-tokens
+Content-Type: application/json
+
+{ "token": "..." }
+
+### Search GIFs (empty q = trending; needs Klipy__ApiKey)
+GET {{Server_HostAddress}}/api/gifs?q=hello
+
+### Link preview, fetched by the sender's client (title and inline image of a page; 204 when it has neither)
+GET {{Server_HostAddress}}/api/link-preview?url=https%3A%2F%2Fgithub.com
+
+### Send a GIF (url from the search results)
+POST {{Server_HostAddress}}/api/chats/{{chat}}/gifs
+Content-Type: application/json
+
+{ "url": "ciphertext", "width": 498, "height": 498, "title": "ciphertext", "epoch": 0 }
+
+### Delete a GIF you sent (full-chat message index)
+DELETE {{Server_HostAddress}}/api/chats/{{chat}}/messages/0/gif
+
+### Calendar: create an event (guests must be friends; reminders are minutes before)
+POST {{Server_HostAddress}}/api/users/{{alice}}/events
+Content-Type: application/json
+
+{ "title": "Lunch", "description": "", "address": "Drottninggatan 1, Stockholm", "startsAt": "2026-12-01T11:00:00Z", "endsAt": "2026-12-01T12:00:00Z", "guests": ["{{bob}}"], "reminders": [10, 60] }
+
+### Calendar: create a repeating event (every other week on Monday and Thursday, 8 times, in the creator's time zone)
+POST {{Server_HostAddress}}/api/users/{{alice}}/events
+Content-Type: application/json
+
+{ "title": "Gym", "startsAt": "2026-12-07T07:00:00Z", "endsAt": "2026-12-07T08:00:00Z", "reminders": [30], "repeat": { "unit": "Week", "interval": 2, "weekdays": [1, 4], "count": 8 }, "timeZone": "Europe/Stockholm" }
+
+### Calendar: events overlapping a range (up to 62 days)
+GET {{Server_HostAddress}}/api/events?from=2026-11-30T00:00:00Z&to=2026-12-07T00:00:00Z
+
+### Calendar: reminder suggestions from your last 10 events
+GET {{Server_HostAddress}}/api/events/reminders
+
+### Calendar: how many invites to events not yet over you haven't answered
+GET {{Server_HostAddress}}/api/events/unanswered
+
+### Calendar: accept (with your own reminders, minutes before) or decline an invite; accepting again changes your reminders
+@event = 00000000-0000-0000-0000-000000000000
+POST {{Server_HostAddress}}/api/events/{{event}}/answer
+Content-Type: application/json
+
+{ "accept": true, "reminders": [10, 60] }
+
+### Calendar: edit an event you organize; notify=false changes it without telling guests (newcomers still get their invite)
+PUT {{Server_HostAddress}}/api/users/{{alice}}/events/{{event}}?notify=false
+Content-Type: application/json
+
+{ "title": "Late lunch", "startsAt": "2026-12-01T12:00:00Z", "endsAt": "2026-12-01T13:00:00Z", "guests": ["{{bob}}"], "reminders": [10] }
+
+### Calendar: take an event you declined off your calendar
+POST {{Server_HostAddress}}/api/events/{{event}}/remove
+
+### Calendar: delete an event you organize, for everyone; guests who haven't declined hear about it unless notify=false
+DELETE {{Server_HostAddress}}/api/events/{{event}}?notify=true

@@ -1,0 +1,90 @@
+.button {
+  box-sizing: border-box;
+  font: inherit;
+  font-weight: 500;
+  min-height: var(--control-h);
+  padding: var(--space-2) var(--space-4);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--accent-text);
+  cursor: pointer;
+  transition: background-color var(--m-out) ease-out;
+}
+
+.button:not(.link, :disabled):hover {
+  background: var(--accent-hover);
+  transition-duration: var(--m-in);
+}
+
+.button:not(.link, :disabled):active {
+  background: var(--accent-press);
+  transition-duration: var(--m-press);
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.button:has(> svg) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--accent);
+  box-shadow: var(--focus-glow);
+  outline-offset: 2px;
+}
+
+.small {
+  min-height: var(--control-h-small);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--field-border);
+  background: none;
+  color: var(--text);
+  font-size: var(--text-xs);
+}
+
+.link {
+  min-height: 0;
+  background: none;
+  color: var(--accent);
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.link:hover:not(:disabled) {
+  text-decoration-thickness: 2px;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--control-h);
+  padding: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--text);
+}
+
+.button:is(.small, .icon):is(:hover, :active):not(:disabled) {
+  background: var(--hover);
+}
+
+.button.active:is(.small, .icon):not(:disabled) {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+@media (pointer: coarse) {
+  .small,
+  .link {
+    min-height: var(--control-h);
+  }
+}

@@ -1,0 +1,190 @@
+.thumb {
+  display: block;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: zoom-in;
+}
+
+/* Fixed height keeps the thread from jumping as lazy images load; once loaded, the box takes the photo's shape so narrow screens don't letterbox it. */
+.thumb img {
+  display: block;
+  height: 16rem;
+  max-width: 100%;
+  object-fit: contain;
+  border-radius: var(--radius-lg);
+  -webkit-touch-callout: none;
+}
+
+.thumb img[style] {
+  width: calc(16rem * var(--ratio));
+  height: auto;
+  aspect-ratio: var(--ratio);
+}
+
+/* A pulsing box in the photo's shape until it loads, instead of the browser's broken-image icon. Older photos have no
+   saved size, so they wait as a square. */
+.loading {
+  composes: bar from './Skeleton.module.css';
+}
+
+.thumb.loading {
+  height: auto;
+  border-radius: var(--radius-lg);
+}
+
+.loading img {
+  opacity: 0;
+}
+
+.loading img:not([style]) {
+  width: 16rem;
+}
+
+.thumb:focus-visible {
+  outline: 2px solid var(--accent);
+  box-shadow: var(--focus-glow);
+  outline-offset: 2px;
+}
+
+/* The open photo fills the screen, so the controls can sit around the photo. --img-* are the shown photo's edges on screen,
+   kept up to date by ImageAttachment; each control sits a gap outside its edge, clamped to stay on screen, so where there's
+   no room it covers the photo instead. */
+.viewer {
+  --gap: var(--space-2);
+  --room: calc(var(--control-h) + 2 * var(--gap));
+  width: 100vw;
+  height: 100dvh;
+  user-select: none;
+  --close-top: max(var(--gap), calc(var(--img-top, 0px) - var(--control-h) - var(--gap)));
+  --close-right: max(var(--gap), calc(100% - var(--img-right, 100%)));
+}
+
+.viewer[open] {
+  display: grid;
+  place-items: center;
+}
+
+.full {
+  display: block;
+  max-width: 100vw;
+  max-height: 100dvh;
+  object-fit: contain;
+  touch-action: pan-y;
+}
+
+/* Only screens with room to spare give the controls a margin; smaller ones keep the photo as large as they can. */
+@media (min-width: 40rem) {
+  .full {
+    max-width: calc(100vw - 2 * var(--room));
+  }
+}
+
+@media (min-height: 30rem) {
+  .full {
+    max-height: calc(100dvh - 2 * var(--room));
+  }
+}
+
+/* Photos sent together: the first in front, the next ones fanned out behind it toward the top right, into the padding. */
+.stacked {
+  position: relative;
+  isolation: isolate;
+  padding: 6px 10px 0 0;
+}
+
+.stacked img:not(.behind) {
+  position: relative;
+  z-index: 1;
+}
+
+/* Sized to the front photo's box, not their own: an image doesn't stretch to its insets, so width and height are explicit. */
+.thumb .behind {
+  position: absolute;
+  top: 6px;
+  left: 0;
+  width: calc(100% - 10px);
+  height: calc(100% - 6px);
+  max-width: none;
+  max-height: none;
+  object-fit: cover;
+  background: var(--panel);
+  outline: 2px solid var(--bg);
+  transform-origin: bottom left;
+}
+
+.behind[data-layer="1"] {
+  transform: translate(5px, -3px) rotate(2.5deg);
+  z-index: 0;
+}
+
+.behind[data-layer="2"] {
+  transform: translate(10px, -6px) rotate(5deg);
+  z-index: -1;
+}
+
+.count {
+  position: absolute;
+  right: calc(10px + var(--space-2));
+  bottom: var(--space-2);
+  z-index: 2;
+  padding: var(--space-1) var(--space-2);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.loading .count {
+  visibility: hidden;
+}
+
+.full[hidden] {
+  display: none;
+}
+
+/* Its controls are placed against the viewer, not against a box of their own. */
+.gallery {
+  display: contents;
+}
+
+/* Discs in the page color, like the lightbox's close button, so they stay readable when they cover the photo. */
+.previous,
+.next {
+  position: absolute;
+  top: calc((var(--img-top, 0px) + var(--img-bottom, 100%)) / 2);
+  translate: 0 -50%;
+  background: var(--bg);
+}
+
+/* Icon buttons turn see-through on hover, which would wash them out over the photo. Specific enough to beat Button's rule. */
+.viewer .gallery :is(.previous, .next):is(:hover, :active):not(:disabled) {
+  background: color-mix(in srgb, var(--bg) 85%, var(--text));
+}
+
+.previous {
+  left: max(var(--gap), calc(var(--img-left, 0px) - var(--control-h) - var(--gap)));
+}
+
+.next {
+  left: min(calc(100% - var(--control-h) - var(--gap)), calc(var(--img-right, 100%) + var(--gap)));
+}
+
+.counter {
+  position: absolute;
+  top: min(calc(100% - var(--control-h-small) - var(--gap)), calc(var(--img-bottom, 100%) + var(--gap)));
+  left: calc((var(--img-left, 0px) + var(--img-right, 100%)) / 2);
+  translate: -50% 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  height: var(--control-h-small);
+  padding: 0 var(--space-3);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}

@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- CI overrides with the workflow run number. -->
+    <InformationalVersion>dev</InformationalVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="JasperFx.Events" />
+    <Using Include="Marten" />
+    <Using Include="Wolverine.Http" />
+    <Using Include="Wolverine.Http.Marten" />
+    <Using Include="Wolverine.Marten" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\frontend\src\breakingVersion.json" LogicalName="breakingVersion.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AWSSDK.S3" Version="4.1.4" />
+    <PackageReference Include="FirebaseAdmin" Version="3.7.1" />
+    <PackageReference Include="Lib.AspNetCore.WebPush" Version="2.2.2" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Http.Resilience" Version="11.0.1" />
+    <PackageReference Include="Microsoft.Extensions.ServiceDiscovery" Version="11.0.1" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.21.0" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.Http" Version="1.21.0" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.Runtime" Version="1.21.0" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="11.0.1" />
+    <PackageReference Include="WolverineFx.Http.Marten" Version="6.67.0" />
+    <PackageReference Include="WolverineFx.RuntimeCompilation" Version="6.67.0" />
+  </ItemGroup>
+</Project>
