@@ -28,7 +28,10 @@ public static class EditMessage
         var preview = LinkPreview.OrNull(cmd.Preview);
         chat.AppendOne(new MessageEdited(messageIndex, cmd.Text, now, preview));
         var outgoing = new OutgoingMessages { new ChatChanged(chat.Aggregate.Id, chat.Aggregate.Participants) };
-        if (message.Preview?.ImageId is { } old && old != preview?.ImageId) outgoing.Add(new StoredFileUnused(Attachment.Key(chat.Aggregate.Id, old)));
+        // Clients choose ImageId, so it may name a file another message still shows.
+        if (message.Preview?.ImageId is { } old && old != preview?.ImageId
+            && !chat.Aggregate.Messages.Where((_, i) => i != messageIndex).Any(m => m.Attachment?.Id == old || m.Preview?.ImageId == old))
+            outgoing.Add(new StoredFileUnused(Attachment.Key(chat.Aggregate.Id, old)));
         return (Results.NoContent(), outgoing);
     }
 }

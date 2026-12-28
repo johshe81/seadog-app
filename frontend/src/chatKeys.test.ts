@@ -209,56 +209,85 @@ describe('newEpoch', () => {
 
     await expect(newEpoch('ann', ann.privateKey, [ann.user, { ...bob.user, name: 'Bob', publicKey: (await person('mallory')).user.publicKey }])).rejects.toThrow('Bob has a new security key.');
   });
+
+  it('seals to a changed key once the user accepts it, and doesn’t ask again', async () => {
+    const ann = await person('ann');
+    const bob = await person('bob');
+    trustKey('ann', { ...bob.user, publicKey: 'before' });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+    const { keys } = await newEpoch('ann', ann.privateKey, [ann.user, bob.user]);
+    await newEpoch('ann', ann.privateKey, [ann.user, bob.user]);
+
+    expect(await openChatKey(keys.bob.sealed, bob.privateKey)).toBeTruthy();
+    expect(confirm).toHaveBeenCalledOnce();
+  });
+
+  it('pins someone new it seals to when the user accepts another person’s changed key', async () => {
+    const ann = await person('ann');
+    const bob = await person('bob');
+    trustKey('ann', { ...ann.user, publicKey: 'before' });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+    await newEpoch('ann', ann.privateKey, [ann.user, bob.user]);
+
+    const swapped = { ...bob.user, publicKey: (await person('mallory')).user.publicKey };
+    expect(untrustedKeys('ann', [ann.user, swapped])).toEqual([swapped]);
+  });
 });
 
 describe('untrustedKeys', () => {
   const bob = (publicKey: string): UserView => ({ id: 'bob', email: 'bob@sea.dog', name: 'Bob', publicKey });
 
   it('pins keys the first time and accepts them silently after that', () => {
-    const confirm = vi.spyOn(window, 'confirm');
     expect(untrustedKeys('ann', [bob('k1')])).toEqual([]);
     expect(untrustedKeys('ann', [bob('k1')])).toEqual([]);
-    expect(confirm).not.toHaveBeenCalled();
   });
 
-  it('asks about a changed key, and pins it only when accepted', () => {
+  it('reports a changed key until it is trusted', () => {
     untrustedKeys('ann', [bob('k1')]);
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
 
     expect(untrustedKeys('ann', [bob('k2')])).toEqual([bob('k2')]);
-    expect(confirm.mock.calls[0][0]).toMatch(/^Bob has a new security key/);
+    expect(untrustedKeys('ann', [bob('k2')])).toEqual([bob('k2')]);
+    trustKey('ann', bob('k2'));
+    expect(untrustedKeys('ann', [bob('k2')])).toEqual([]);
+  });
 
-    confirm.mockReturnValue(true);
-    expect(untrustedKeys('ann', [bob('k2')])).toEqual([]);
-    confirm.mockClear();
-    expect(untrustedKeys('ann', [bob('k2')])).toEqual([]);
-    expect(confirm).not.toHaveBeenCalled();
+  it('pins someone new while another person’s changed key waits for the user', () => {
+    const cid = (publicKey: string): UserView => ({ id: 'cid', email: 'cid@sea.dog', publicKey });
+    untrustedKeys('ann', [bob('k1')]);
+
+    expect(untrustedKeys('ann', [bob('k2'), cid('c1')])).toEqual([bob('k2')]);
+    expect(untrustedKeys('ann', [cid('c2')])).toEqual([cid('c2')]);
+  });
+
+  it('remembers a trusted key while storage is full', () => {
+    // Its own account, since what storage refused is kept for the whole run.
+    untrustedKeys('full', [bob('k1')]);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
+
+    trustKey('full', bob('k2'));
+    expect(untrustedKeys('full', [bob('k2')])).toEqual([]);
+    expect(untrustedKeys('full', [bob('k3')])).toEqual([bob('k3')]);
   });
 
   it('keeps pins per account on the device', () => {
     untrustedKeys('ann', [bob('k1')]);
-    const confirm = vi.spyOn(window, 'confirm');
     expect(untrustedKeys('cid', [bob('k2')])).toEqual([]);
-    expect(confirm).not.toHaveBeenCalled();
   });
 
   it('takes ML-KEM added to a pinned P-256 key without asking, but not with another P-256 key', () => {
     const p256 = (fill: number) => new Uint8Array(65).fill(fill);
     const hybrid = (fill: number) => toBase64(new Uint8Array([...p256(fill), ...new Uint8Array(1184).fill(9)]));
     untrustedKeys('ann', [bob(toBase64(p256(1)))]);
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
 
     expect(untrustedKeys('ann', [bob(hybrid(1))])).toEqual([]);
-    expect(confirm).not.toHaveBeenCalled();
     expect(untrustedKeys('ann', [bob(hybrid(2))])).toEqual([bob(hybrid(2))]);
-    expect(confirm).toHaveBeenCalledOnce();
   });
 
   it('takes a key the user is known to own without asking', () => {
     untrustedKeys('bob', [bob('old')]);
     trustKey('bob', bob('new'));
-    const confirm = vi.spyOn(window, 'confirm');
     expect(untrustedKeys('bob', [bob('new')])).toEqual([]);
-    expect(confirm).not.toHaveBeenCalled();
   });
 });

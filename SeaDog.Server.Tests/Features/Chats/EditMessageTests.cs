@@ -65,6 +65,20 @@ public class EditMessageTests
     }
 
     [Fact]
+    public void Never_deletes_a_file_another_message_uses()
+    {
+        Guid photo = Guid.NewGuid(), image = Guid.NewGuid();
+        var chat = Fakes.Chat(me, friend);
+        chat.Apply(new MessageSent(friend, "", DateTimeOffset.UtcNow, 0, new Attachment(photo, "image/png")));
+        chat.Apply(new MessageSent(friend, "a link", DateTimeOffset.UtcNow, 0, Preview: new LinkPreview("a", image)));
+        chat.Apply(new MessageSent(me, "not my photo", DateTimeOffset.UtcNow, 0, Preview: new LinkPreview("b", photo)));
+        chat.Apply(new MessageSent(me, "not my image", DateTimeOffset.UtcNow, 0, Preview: new LinkPreview("c", image)));
+
+        Assert.Empty(Edit(chat, 2, "edited").Outgoing.OfType<StoredFileUnused>());
+        Assert.Empty(Edit(chat, 3, "edited").Outgoing.OfType<StoredFileUnused>());
+    }
+
+    [Fact]
     public void A_refused_edit_deletes_nothing()
     {
         var chat = Fakes.Chat(me, friend);

@@ -69,27 +69,103 @@ afterEach(() => {
   localStorage.clear();
 });
 
-it('asks before going on when someone’s key changed, and sends nothing if the user says no', async () => {
-  trustKey('me', { id: 'ann', email: 'ann@sea.dog', publicKey: 'pk-ann-before' });
-  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-  await renderChat();
+const typeAndSend = async (press: (box: HTMLElement) => void = () => fireEvent.click(screen.getByRole('button', { name: 'Send' }))) => {
+  const box = screen.getByRole('textbox', { name: 'Message' });
+  fireEvent.change(box, { target: { value: 'hello' } });
+  await act(async () => press(box));
+};
+const trustButton = () => screen.queryByRole('button', { name: 'Trust new key' });
 
-  expect(confirm.mock.calls[0][0]).toMatch(/^Ann has a new security key/);
+it('warns in the page when someone’s key changed, and sends nothing until the user trusts it', async () => {
+  trustKey('me', { id: 'ann', email: 'ann@sea.dog', publicKey: 'pk-ann-before' });
+  const confirm = vi.spyOn(window, 'confirm');
+  await renderChat();
   expect(screen.getByRole('alert').textContent).toMatch(/^Ann has a new security key/);
-  fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), { target: { value: 'hello' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
-  await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/^Ann has a new security key/));
+
+  await typeAndSend(box => fireEvent.keyDown(box, { key: 'Enter' }));
+  expect(await screen.findByText('Trust the new security key first.')).toBeTruthy();
   expect(sent('POST', '/api/chats/c1/messages')).toHaveLength(0);
+
+  fireEvent.click(trustButton()!);
+  await waitFor(() => expect(trustButton()).toBeNull());
+  expect(screen.queryByRole('alert')).toBeNull();
+  await typeAndSend();
+  await waitFor(() => expect(sent('POST', '/api/chats/c1/messages')).toHaveLength(1));
+  expect(confirm).not.toHaveBeenCalled();
 });
 
-it('sends once the user accepts a changed key', async () => {
-  trustKey('me', { id: 'ann', email: 'ann@sea.dog', publicKey: 'pk-ann-before' });
-  vi.spyOn(window, 'confirm').mockReturnValue(true);
+it('blocks sending when a key changes while the chat is open, until the user trusts it', async () => {
+  const withBob = (publicKey: string, epoch: number): EncryptedChat => ({
+    ...chat, participants: [...chat.participants, 'bob'], epoch, keys: { 0: 'k0', [epoch]: `k${epoch}` },
+    members: [...chat.members, { id: 'bob', email: 'bob@sea.dog', name: 'Bob', publicKey }],
+  });
+  const serve = (c: EncryptedChat) => fakeServer({
+    'GET /api/chats/c1': c, 'GET /api/chats/c1?from=3': c,
+    'POST /api/chats/c1/read': undefined, 'POST /api/chats/c1/typing': undefined, 'POST /api/chats/c1/messages': { index: 5 },
+  });
+  calls = serve(withBob('pk-bob', 0));
   await renderChat();
+  expect(trustButton()).toBeNull();
 
-  fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), { target: { value: 'hello' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
-  await waitFor(() => expect(sent('POST', '/api/chats/c1/messages')).toHaveLength(1));
+  calls = serve(withBob('pk-bob-new', 1));
+  act(() => hub.changed('c1'));
+  expect((await screen.findByRole('alert')).textContent).toMatch(/^Bob has a new security key/);
+  act(() => hub.changed('c1'));
+  await waitFor(() => expect(sent('POST', '/api/chats/c1/read')).toHaveLength(2));
+  await typeAndSend();
+  expect(sent('POST', '/api/chats/c1/messages')).toHaveLength(0);
+
+  fireEvent.click(trustButton()!);
+  await waitFor(() => expect(trustButton()).toBeNull());
+  await typeAndSend();
+  await waitFor(() => expect(sent('POST', '/api/chats/c1/messages')[0]?.body).toEqual({ text: 'k1:hello', epoch: 1 }));
+});
+
+it('replaces the key again when another one changes in the same visit, and sends nothing until the new key is loaded', async () => {
+  const withBob = (publicKey: string, epoch: number, needsNewKey: boolean): EncryptedChat => ({
+    ...chat, participants: [...chat.participants, 'bob'], epoch, keys: { 0: 'k0', [epoch]: `k${epoch}` }, needsNewKey,
+    members: [...chat.members, { id: 'bob', email: 'bob@sea.dog', name: 'Bob', publicKey }],
+  });
+  let current = withBob('pk-bob', 0, true);
+  calls = fakeServer({
+    'GET /api/chats/c1': () => current, 'GET /api/chats/c1?from=3': () => current, 'POST /api/chats/c1/keys': undefined,
+    'POST /api/chats/c1/read': undefined, 'POST /api/chats/c1/typing': undefined, 'POST /api/chats/c1/messages': { index: 5 },
+  });
+  await renderChat();
+  await waitFor(() => expect(sent('POST', '/api/chats/c1/keys')).toHaveLength(1));
+
+  current = withBob('pk-bob-new', 1, true);
+  act(() => hub.changed('c1'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Trust new key' }));
+  await waitFor(() => expect(sent('POST', '/api/chats/c1/keys')).toHaveLength(2));
+  expect(sent('POST', '/api/chats/c1/keys')[1].body).toMatchObject({ epoch: 1, keys: { bob: { publicKey: 'pk-bob-new' } } });
+  await waitFor(() => expect(trustButton()).toBeNull());
+  await typeAndSend();
+  expect((await screen.findByRole('alert')).textContent).toMatch(/^This chat’s key is being replaced/);
+  expect(sent('POST', '/api/chats/c1/messages')).toHaveLength(0);
+
+  current = { ...withBob('pk-bob-new', 2, false), messages: [...chat.messages, { ...chat.messages[0], text: 'k2:rekeyed', epoch: 2 }] };
+  act(() => hub.changed('c1'));
+  await screen.findByText('rekeyed');
+  await typeAndSend();
+  await waitFor(() => expect(sent('POST', '/api/chats/c1/messages')[0]?.body).toEqual({ text: 'k2:hello', epoch: 2 }));
+});
+
+it('tries replacing the key again on sending when that failed, but not on every reload', async () => {
+  const lost = { ...chat, needsNewKey: true };
+  calls = fakeServer({
+    'GET /api/chats/c1': lost, 'GET /api/chats/c1?from=3': lost, 'POST /api/chats/c1/typing': undefined,
+    'POST /api/chats/c1/read': undefined, 'POST /api/chats/c1/keys': () => new Response('{}', { status: 500 }),
+  });
+  await renderChat();
+  await waitFor(() => expect(sent('POST', '/api/chats/c1/read')).toHaveLength(1));
+  act(() => hub.changed('c1'));
+  await waitFor(() => expect(sent('POST', '/api/chats/c1/read')).toHaveLength(2));
+  expect(sent('POST', '/api/chats/c1/keys')).toHaveLength(1);
+
+  await typeAndSend();
+  await waitFor(() => expect(sent('POST', '/api/chats/c1/keys')).toHaveLength(2));
+  expect(sent('POST', '/api/chats/c1/messages')).toHaveLength(0);
 });
 
 const friends = [{ id: 'ann', email: 'ann@sea.dog' }, { id: 'mary', email: 'mary@sea.dog', name: 'Mary', publicKey: 'pk-mary' }];
@@ -238,7 +314,7 @@ it('replaces a key someone lost to a password reset', async () => {
 it('replaces a key no member provably made, and won’t send with it', async () => {
   const anonymous: EncryptedChat = { ...chat, title: { text: 'anonymous:Trip', epoch: 0 }, messages: [{ ...chat.messages[0], text: 'anonymous:ahoy' }], keys: { 0: 'anonymous' } };
   calls = fakeServer({
-    'GET /api/chats/c1': anonymous,
+    'GET /api/chats/c1': anonymous, 'GET /api/chats/c1?from=3': anonymous,
     'POST /api/chats/c1/read': undefined,
     'POST /api/chats/c1/keys': undefined,
   });

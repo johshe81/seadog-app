@@ -45,6 +45,9 @@ type ChatThreadProps = {
   sending?: boolean;
   editing?: boolean;
   error?: string;
+  /** Someone's security key changed; shown until `onTrustKey` accepts it. */
+  keyWarning?: string;
+  onTrustKey?: () => void;
   /** People typing right now, shown as animated dots after the last message. */
   typing?: string[];
   onTextChange: (text: string) => void;
@@ -84,7 +87,7 @@ const sameStack = (a: Message, b: Message) => !!photoGroup(a) && photoGroup(a) =
 
 const stamp = (sentAt: string) => `${dayLabel(sentAt)} ${new Date(sentAt).toLocaleTimeString([], { timeStyle: 'short' })}`;
 
-export function ChatThread({ title, chatTitle, onRename, messages, firstMessageIndex = 0, hasOlder, onLoadOlder, meId, alone, members, onOpenMember, nameOf, text, sending, editing, error, typing, onTextChange, onSend, uploading, onAttach, onSendGif, attachmentUrl, playingAudio, onPlayAudio, onDownloadAttachments, onDeleteAttachments, onDeleteGif, onLikeChange, onEdit, onCancelEdit, onBack, headerActions }: ChatThreadProps) {
+export function ChatThread({ title, chatTitle, onRename, messages, firstMessageIndex = 0, hasOlder, onLoadOlder, meId, alone, members, onOpenMember, nameOf, text, sending, editing, error, keyWarning, onTrustKey, typing, onTextChange, onSend, uploading, onAttach, onSendGif, attachmentUrl, playingAudio, onPlayAudio, onDownloadAttachments, onDeleteAttachments, onDeleteGif, onLikeChange, onEdit, onCancelEdit, onBack, headerActions }: ChatThreadProps) {
   const list = useRef<HTMLOListElement>(null);
   const bottom = useRef<HTMLLIElement>(null);
   const fromBottom = useRef(0);
@@ -321,6 +324,10 @@ export function ChatThread({ title, chatTitle, onRename, messages, firstMessageI
         })}
         <li ref={bottom} aria-hidden="true" />
       </ol>
+      {keyWarning && <>
+        <Note tone="error">{keyWarning}</Note>
+        <Button type="button" variant="small" className={styles.trust} onClick={onTrustKey}>Trust new key</Button>
+      </>}
       {error && <Note tone="error">{error}</Note>}
       <form className={styles.composer} onSubmit={submit}>
         <input
