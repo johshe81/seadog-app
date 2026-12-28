@@ -1,10 +1,12 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { ImageAttachment } from './ImageAttachment';
 import styles from './ImageAttachment.module.css';
 
+const onDownload = vi.fn().mockResolvedValue(true);
+
 it('takes the photo’s shape once it loads', () => {
-  render(<ImageAttachment src="/photo.png" />);
+  render(<ImageAttachment onDownload={onDownload} src="/photo.png" />);
   const img = screen.getAllByRole('img', { name: 'Photo' })[0] as HTMLImageElement;
   expect(img.style.getPropertyValue('--ratio')).toBe('');
 
@@ -16,7 +18,7 @@ it('takes the photo’s shape once it loads', () => {
 
 const openGallery = () => {
   HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
-  render(<ImageAttachment src="/a.jpg" others={['/b.jpg', '/c.jpg', '/d.jpg']} />);
+  render(<ImageAttachment onDownload={onDownload} src="/a.jpg" others={['/b.jpg', '/c.jpg', '/d.jpg']} />);
   fireEvent.click(screen.getByRole('button', { name: 'Open 4 photos' }));
   return screen.getByRole('dialog', { hidden: true });
 };
@@ -32,9 +34,13 @@ it('has every photo of the gallery in place before stepping, with only the curre
   expect(dialog.querySelectorAll(`img.${styles.full}`)[1]).toBe(photos[1]);
 });
 const galleryButton = (name: string) => screen.getByRole('button', { name, hidden: true });
+const download = async () => {
+  fireEvent.click(galleryButton('Download photo'));
+  await waitFor(() => expect(galleryButton('Download photo').getAttribute('aria-disabled')).toBe('false'));
+};
 
 it('stacks the photos sent with it behind it, at most two, and counts the rest', () => {
-  render(<ImageAttachment src="/a.jpg" others={['/b.jpg', '/c.jpg', '/d.jpg']} />);
+  render(<ImageAttachment onDownload={onDownload} src="/a.jpg" others={['/b.jpg', '/c.jpg', '/d.jpg']} />);
   const stack = screen.getByRole('button', { name: 'Open 4 photos' });
   expect([...stack.querySelectorAll(`.${styles.behind}`)].map(img => img.getAttribute('src'))).toEqual(['/b.jpg', '/c.jpg']);
   expect(stack.textContent).toBe('+3');
@@ -42,7 +48,7 @@ it('stacks the photos sent with it behind it, at most two, and counts the rest',
 
 it('shows a lone photo without a stack, count or gallery controls', () => {
   HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
-  render(<ImageAttachment src="/a.jpg" />);
+  render(<ImageAttachment onDownload={onDownload} src="/a.jpg" />);
   fireEvent.click(screen.getByRole('button', { name: 'Open photo' }));
   expect(document.querySelector(`.${styles.behind}`)).toBeNull();
   expect(screen.queryByRole('button', { name: 'Next photo', hidden: true })).toBeNull();
@@ -65,7 +71,46 @@ it('steps through every photo with next and back, wrapping around at both ends',
   expect(shownPhoto()).toBe('/a.jpg');
 });
 
-it('steps with the arrow keys and swipes, ignoring short drags', () => {
+it('downloads the photo being shown', async () => {
+  openGallery();
+  await download();
+  expect(onDownload).toHaveBeenLastCalledWith(0);
+  fireEvent.click(galleryButton('Next photo'));
+  fireEvent.click(galleryButton('Next photo'));
+  await download();
+  expect(onDownload).toHaveBeenLastCalledWith(2);
+});
+
+it('moves to the last photo left when the one being viewed is deleted, and downloads that one', async () => {
+  HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+  const { rerender } = render(<ImageAttachment onDownload={onDownload} src="/a.jpg" others={['/b.jpg', '/c.jpg']} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Open 3 photos' }));
+  fireEvent.click(galleryButton('Previous photo'));
+  expect(shownPhoto()).toBe('/c.jpg');
+
+  rerender(<ImageAttachment onDownload={onDownload} src="/a.jpg" others={['/b.jpg']} />);
+  expect(shownPhoto()).toBe('/b.jpg');
+  await download();
+  expect(onDownload).toHaveBeenLastCalledWith(1);
+
+  rerender(<ImageAttachment onDownload={onDownload} src="/a.jpg" />);
+  await download();
+  expect(onDownload).toHaveBeenLastCalledWith(0);
+});
+
+it('closes the viewer only when the download failed', async () => {
+  const close = vi.fn();
+  HTMLDialogElement.prototype.close = close;
+  openGallery();
+  await download();
+  expect(close).not.toHaveBeenCalled();
+
+  onDownload.mockResolvedValueOnce(false);
+  await download();
+  await waitFor(() => expect(close).toHaveBeenCalledOnce());
+});
+
+it('steps with the arrow keys and swipes, ignoring short and mostly vertical drags', () => {
   const dialog = openGallery();
   fireEvent.keyDown(dialog, { key: 'ArrowRight' });
   fireEvent.keyDown(dialog, { key: 'ArrowRight' });
@@ -83,6 +128,89 @@ it('steps with the arrow keys and swipes, ignoring short drags', () => {
   fireEvent.pointerDown(gallery, { clientX: 200 });
   fireEvent.pointerUp(gallery, { clientX: 220 });
   expect(shownPhoto()).toBe('/b.jpg');
+  fireEvent.pointerDown(gallery, { clientX: 200, clientY: 100 });
+  fireEvent.pointerUp(gallery, { clientX: 145, clientY: 400 });
+  expect(shownPhoto()).toBe('/b.jpg');
+});
+
+const zoomOf = (dialog: HTMLElement) => ['--zoom', '--pan-x', '--pan-y'].map(name => dialog.style.getPropertyValue(name));
+const openMeasuredGallery = () => {
+  const dialog = openGallery();
+  vi.spyOn(dialog, 'clientWidth', 'get').mockReturnValue(400);
+  vi.spyOn(dialog, 'clientHeight', 'get').mockReturnValue(800);
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(400);
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300);
+  return dialog;
+};
+const touch = (type: 'pointerDown' | 'pointerMove' | 'pointerUp', pointerId: number, clientX: number, clientY = 400) =>
+  fireEvent[type](screen.getByRole('dialog', { hidden: true }).querySelector(`img.${styles.full}:not([hidden])`)!, { pointerId, clientX, clientY, isPrimary: pointerId === 1 });
+
+it('zooms the photo itself when pinched, and drags around it no further than its edges', () => {
+  const dialog = openMeasuredGallery();
+  touch('pointerDown', 1, 150);
+  touch('pointerDown', 2, 250);
+  touch('pointerMove', 1, 100);
+  touch('pointerMove', 2, 300);
+  expect(zoomOf(dialog)).toEqual(['2', '0px', '0px']);
+  touch('pointerUp', 2, 300);
+  touch('pointerUp', 1, 100);
+
+  touch('pointerDown', 1, 200);
+  touch('pointerMove', 1, 100, 300);
+  expect(zoomOf(dialog)).toEqual(['2', '-100px', '0px']);
+  touch('pointerMove', 1, -300);
+  expect(zoomOf(dialog)).toEqual(['2', '-200px', '0px']);
+  touch('pointerUp', 1, -300);
+  expect(shownPhoto()).toBe('/a.jpg');
+  vi.restoreAllMocks();
+});
+
+it('zooms no further out than the whole photo, and doesn’t take a pinch for a swipe', () => {
+  const dialog = openMeasuredGallery();
+  touch('pointerDown', 1, 100);
+  touch('pointerDown', 2, 300);
+  touch('pointerMove', 2, 150);
+  expect(zoomOf(dialog)).toEqual(['1', '0px', '0px']);
+  touch('pointerUp', 2, 150);
+  touch('pointerUp', 1, 100);
+  expect(shownPhoto()).toBe('/a.jpg');
+
+  touch('pointerDown', 1, 300);
+  touch('pointerUp', 1, 200);
+  expect(shownPhoto()).toBe('/b.jpg');
+  vi.restoreAllMocks();
+});
+
+it('opens again without the zoom it was closed with', () => {
+  const dialog = openMeasuredGallery();
+  touch('pointerDown', 1, 150);
+  touch('pointerDown', 2, 250);
+  touch('pointerMove', 2, 350);
+  expect(zoomOf(dialog)[0]).toBe('2');
+  fireEvent.click(screen.getByRole('button', { name: 'Open 4 photos' }));
+  expect(zoomOf(dialog)).toEqual(['1', '0px', '0px']);
+  vi.restoreAllMocks();
+});
+
+it('leaves touches to the page while the page itself is zoomed', () => {
+  const viewport = Object.assign(new EventTarget(), { scale: 1 });
+  vi.stubGlobal('visualViewport', viewport);
+  const dialog = openGallery();
+  const gallery = dialog.querySelector(`.${styles.gallery}`)!;
+  const zoomAndSwipe = (scale: number) => {
+    viewport.scale = scale;
+    viewport.dispatchEvent(new Event('resize'));
+    fireEvent.pointerDown(gallery, { clientX: 300 });
+    fireEvent.pointerUp(gallery, { clientX: 200 });
+  };
+
+  zoomAndSwipe(2);
+  expect(dialog.hasAttribute('data-page-zoomed')).toBe(true);
+  expect(shownPhoto()).toBe('/a.jpg');
+  zoomAndSwipe(1);
+  expect(dialog.hasAttribute('data-page-zoomed')).toBe(false);
+  expect(shownPhoto()).toBe('/b.jpg');
+  vi.unstubAllGlobals();
 });
 
 it('tells the viewer where the shown photo is, so the controls can sit around it, and follows the photo shown', () => {
@@ -114,11 +242,11 @@ it('measures the gallery, not the lone photo it replaced, when the rest of a bat
     disconnect() { observed.length = 0; }
   });
   HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
-  const { rerender } = render(<ImageAttachment src="/a.jpg" />);
+  const { rerender } = render(<ImageAttachment onDownload={onDownload} src="/a.jpg" />);
   const lone = screen.getByRole('dialog', { hidden: true }).querySelector(`img.${styles.full}`)!;
   expect(observed).toContain(lone);
 
-  rerender(<ImageAttachment src="/a.jpg" others={['/b.jpg']} />);
+  rerender(<ImageAttachment onDownload={onDownload} src="/a.jpg" others={['/b.jpg']} />);
   fireEvent.click(screen.getByRole('button', { name: 'Open 2 photos' }));
   const first = screen.getByRole('dialog', { hidden: true }).querySelector(`img.${styles.full}`)!;
   expect(first).not.toBe(lone);
@@ -136,7 +264,7 @@ it('opens again at the first photo', () => {
 });
 
 it('waits as a skeleton in its saved shape until it loads', () => {
-  render(<ImageAttachment src="/photo.png" width={400} height={200} />);
+  render(<ImageAttachment onDownload={onDownload} src="/photo.png" width={400} height={200} />);
   const button = screen.getByRole('button', { name: 'Open photo' });
   const img = screen.getAllByRole('img', { name: 'Photo' })[0] as HTMLImageElement;
   expect(img.style.getPropertyValue('--ratio')).toBe('2');

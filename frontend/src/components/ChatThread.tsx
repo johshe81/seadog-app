@@ -6,6 +6,7 @@ import { firstLink, linkify } from '../linkify';
 import { AudioClip } from './AudioClip';
 import { Avatar } from './Avatar';
 import { Button } from './Button';
+import { DownloadButton } from './DownloadButton';
 import { FileAttachment } from './FileAttachment';
 import { GifImage } from './GifImage';
 import { GifPicker } from './GifPicker';
@@ -57,7 +58,8 @@ type ChatThreadProps = {
   /** The attachment URL of the clip playing in the bottom player, if any. */
   playingAudio?: string;
   onPlayAudio: (src: string, title: string) => void;
-  onDownloadAttachment: (id: string) => void;
+  /** Resolves to whether every file was downloaded. */
+  onDownloadAttachments: (ids: string[]) => Promise<boolean>;
   /** Called once with every file of a bubble: one, or all the photos of a stack. */
   onDeleteAttachments: (ids: string[]) => void;
   onDeleteGif: (index: number) => void;
@@ -82,7 +84,7 @@ const sameStack = (a: Message, b: Message) => !!photoGroup(a) && photoGroup(a) =
 
 const stamp = (sentAt: string) => `${dayLabel(sentAt)} ${new Date(sentAt).toLocaleTimeString([], { timeStyle: 'short' })}`;
 
-export function ChatThread({ title, chatTitle, onRename, messages, firstMessageIndex = 0, hasOlder, onLoadOlder, meId, alone, members, onOpenMember, nameOf, text, sending, editing, error, typing, onTextChange, onSend, uploading, onAttach, onSendGif, attachmentUrl, playingAudio, onPlayAudio, onDownloadAttachment, onDeleteAttachments, onDeleteGif, onLikeChange, onEdit, onCancelEdit, onBack, headerActions }: ChatThreadProps) {
+export function ChatThread({ title, chatTitle, onRename, messages, firstMessageIndex = 0, hasOlder, onLoadOlder, meId, alone, members, onOpenMember, nameOf, text, sending, editing, error, typing, onTextChange, onSend, uploading, onAttach, onSendGif, attachmentUrl, playingAudio, onPlayAudio, onDownloadAttachments, onDeleteAttachments, onDeleteGif, onLikeChange, onEdit, onCancelEdit, onBack, headerActions }: ChatThreadProps) {
   const list = useRef<HTMLOListElement>(null);
   const bottom = useRef<HTMLLIElement>(null);
   const fromBottom = useRef(0);
@@ -275,17 +277,17 @@ export function ChatThread({ title, chatTitle, onRename, messages, firstMessageI
               {avatar && <span className={styles.avatar}><Avatar size="small" user={avatar} onOpen={onOpenMember && (() => onOpenMember(m.senderId))} /></span>}
               {m.attachment && (m.attachment.contentType.startsWith('image/')
                 ? <ImageAttachment src={attachmentUrl(m.attachment.id)} width={m.attachment.width} height={m.attachment.height}
-                    others={stack.slice(1).map(s => attachmentUrl(s.attachment!.id))} />
+                    others={stack.slice(1).map(s => attachmentUrl(s.attachment!.id))} onDownload={shown => onDownloadAttachments([stack[shown].attachment!.id])} />
                 : m.attachment.contentType.startsWith('audio/')
                   ? <AudioClip src={attachmentUrl(m.attachment.id)} playing={playingAudio === attachmentUrl(m.attachment.id)}
                       onToggle={() => onPlayAudio(attachmentUrl(m.attachment!.id), m.attachment!.name ?? `Audio from ${mine ? 'you' : nameOf(m.senderId)}`)} />
-                  : <FileAttachment name={m.attachment.name} label={documentLabel(m.attachment.contentType)} onOpen={() => onDownloadAttachment(m.attachment!.id)} />)}
+                  : <FileAttachment name={m.attachment.name} label={documentLabel(m.attachment.contentType)} onOpen={() => onDownloadAttachments([m.attachment!.id])} />)}
               {(m.attachment || m.text || m.gif) && (
                 <div className={styles.actions}>
                   {editable && <Button type="button" variant="icon" icon="edit" aria-label="Edit message" title="Edit" onClick={() => onEdit(i)} />}
                   {m.text && <Button type="button" variant="icon" icon={copied === n ? 'check' : 'copy'} aria-label={copied === n ? 'Copied' : 'Copy message'} title="Copy" onClick={() => navigator.clipboard.writeText(m.text).then(() => { setCopied(n); setTimeout(() => setCopied(null), 1500); }, () => {})} />}
-                  {m.attachment && <Button type="button" variant="icon" icon="download" aria-label={stacked ? `Download ${stack.length} photos` : 'Download file'} title="Download"
-                    onClick={() => stack.forEach(s => onDownloadAttachment(s.attachment!.id))} />}
+                  {m.attachment && <DownloadButton label={stacked ? `Download ${stack.length} photos` : 'Download file'} title={stacked ? 'Download all' : 'Download'}
+                    onDownload={() => onDownloadAttachments(stack.map(s => s.attachment!.id))} />}
                   {mine && m.gif && <Button type="button" variant="icon" icon="trash" aria-label="Delete GIF" title="Delete" onClick={() => confirm('Delete this GIF for everyone?') && onDeleteGif(i)} />}
                   {m.gif && <Button type="button" variant="icon" icon={gifPaused ? 'play' : 'pause'} aria-label={gifPaused ? 'Play GIF' : 'Pause GIF'} aria-pressed={gifPaused} title={gifPaused ? 'Play' : 'Pause'} onClick={() => toggleGif(n)} />}
                   {mine && m.attachment && <Button type="button" variant="icon" icon="trash" aria-label={stacked ? `Delete ${stack.length} photos` : 'Delete file'} title="Delete"

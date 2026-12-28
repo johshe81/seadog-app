@@ -1,6 +1,6 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { downloadFile, registerFile, useFileSrc, useFileSrcs } from './attachments';
+import { downloadFiles, registerFile, useFileSrc, useFileSrcs } from './attachments';
 import { encrypt } from './e2e';
 
 const key = () => crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
@@ -11,7 +11,7 @@ beforeEach(() => {
   URL.createObjectURL = vi.fn((b: Blob) => { blobs.push(b); return `blob:${blobs.length}`; });
   URL.revokeObjectURL = vi.fn();
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 const serve = (body: BodyInit) => vi.stubGlobal('fetch', vi.fn(async () => new Response(body)));
 
@@ -60,19 +60,29 @@ it('downloads the decrypted file under the given name', async () => {
     expect([this.download, this.href]).toEqual(['plan.pdf', 'blob:1']);
   });
 
-  await downloadFile('/api/chats/c/attachments/b', 'plan.pdf');
+  await downloadFiles([{ url: '/api/chats/c/attachments/b', name: 'plan.pdf' }]);
 
   expect(click).toHaveBeenCalledOnce();
   expect(await blobs[0].text()).toBe('%PDF');
 });
 
+it('downloads the other files when one fails, then reports the failure', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(url, { status: url === '/2' ? 500 : 200 })));
+  const saved: string[] = [];
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { saved.push(this.download); });
+
+  await expect(downloadFiles(['1', '2', '3'].map(n => ({ url: `/${n}`, name: `${n}.jpg` })))).rejects.toThrow('500');
+
+  expect(saved).toEqual(['1.jpg', '3.jpg']);
+});
+
 it('fails on a wrong key or a file from elsewhere rather than showing garbage', async () => {
   serve(await encrypt(await key(), new TextEncoder().encode('secret'), 'ctx'));
   registerFile('/api/chats/c/attachments/x', await key(), 'text/plain', 'ctx');
-  await expect(downloadFile('/api/chats/c/attachments/x', 'x.txt')).rejects.toThrow();
+  await expect(downloadFiles([{ url: '/api/chats/c/attachments/x', name: 'x.txt' }])).rejects.toThrow('This file can’t be opened.');
 
   const k = await key();
   serve(await encrypt(k, new TextEncoder().encode('secret'), 'other chat'));
   registerFile('/api/chats/c/attachments/y', k, 'text/plain', 'ctx');
-  await expect(downloadFile('/api/chats/c/attachments/y', 'y.txt')).rejects.toThrow();
+  await expect(downloadFiles([{ url: '/api/chats/c/attachments/y', name: 'y.txt' }])).rejects.toThrow('This file can’t be opened.');
 });

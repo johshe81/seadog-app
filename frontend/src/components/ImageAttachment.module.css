@@ -56,8 +56,14 @@
   width: 100vw;
   height: 100dvh;
   user-select: none;
+  touch-action: none;
   --close-top: max(var(--gap), calc(var(--img-top, 0px) - var(--control-h) - var(--gap)));
   --close-right: max(var(--gap), calc(100% - var(--img-right, 100%)));
+}
+
+/* Opened while the page itself was zoomed in: the controls may be off screen, so moving and zooming the page has to work. */
+.viewer[data-page-zoomed] {
+  touch-action: auto;
 }
 
 .viewer[open] {
@@ -70,7 +76,7 @@
   max-width: 100vw;
   max-height: 100dvh;
   object-fit: contain;
-  touch-action: pan-y;
+  transform: translate(var(--pan-x, 0), var(--pan-y, 0)) scale(var(--zoom, 1));
 }
 
 /* Only screens with room to spare give the controls a margin; smaller ones keep the photo as large as they can. */
@@ -152,15 +158,21 @@
 
 /* Discs in the page color, like the lightbox's close button, so they stay readable when they cover the photo. */
 .previous,
-.next {
+.next,
+.download {
   position: absolute;
-  top: calc((var(--img-top, 0px) + var(--img-bottom, 100%)) / 2);
-  translate: 0 -50%;
   background: var(--bg);
 }
 
+.previous,
+.next {
+  top: calc((var(--img-top, 0px) + var(--img-bottom, 100%)) / 2);
+  translate: 0 -50%;
+}
+
 /* Icon buttons turn see-through on hover, which would wash them out over the photo. Specific enough to beat Button's rule. */
-.viewer .gallery :is(.previous, .next):is(:hover, :active):not(:disabled) {
+.viewer .gallery :is(.previous, .next):is(:hover, :active):not(:disabled),
+.viewer .download.download:is(:hover, :active):not(:disabled) {
   background: color-mix(in srgb, var(--bg) 85%, var(--text));
 }
 
@@ -170,6 +182,12 @@
 
 .next {
   left: min(calc(100% - var(--control-h) - var(--gap)), calc(var(--img-right, 100%) + var(--gap)));
+}
+
+/* Under the photo's right edge, but never closer to its middle than 3rem, where the counter is. */
+.download {
+  top: min(calc(100% - var(--control-h) - var(--gap)), calc(var(--img-bottom, 100%) + var(--gap)));
+  right: max(var(--gap), min(calc(100% - var(--img-right, 100%)), calc(100% - (var(--img-left, 0px) + var(--img-right, 100%)) / 2 - 3rem - var(--control-h))));
 }
 
 .counter {
