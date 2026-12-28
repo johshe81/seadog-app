@@ -70,7 +70,7 @@ type ChatThreadProps = {
 
 const LONG_PRESS_MS = 300;
 const DOUBLE_TAP_MS = 300;
-// ponytail: checked at render only, so the button can outlive the window until the next refresh; the server rejects late edits.
+// checked at render only, so the button can outlive the window until the next refresh; the server rejects late edits.
 const EDIT_WINDOW_MS = 3 * 60 * 1000;
 const LOAD_OLDER_PX = 200;
 const DIVIDER_GAP_MS = 30 * 60 * 1000;

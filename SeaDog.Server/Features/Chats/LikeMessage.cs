@@ -8,7 +8,7 @@ namespace SeaDog.Server.Features.Chats;
 
 public static class LikeMessage
 {
-    // ponytail: messages are addressed by list position (append-only, and existing events have no id); add message ids if delete ever ships.
+    // messages are addressed by list position (append-only, and existing events have no id); add message ids if delete ever ships.
     [Authorize]
     [WolverinePost("/api/chats/{chatId}/messages/{messageIndex}/likes")]
     public static (IResult, OutgoingMessages) Handle(int messageIndex, [WriteAggregate("chatId")] IEventStream<Chat> chat, ClaimsPrincipal principal)

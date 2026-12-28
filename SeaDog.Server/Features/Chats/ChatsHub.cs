@@ -10,7 +10,7 @@ public record ChatChanged(Guid ChatId, Guid[] Participants);
 
 public static class ChatChangedHandler
 {
-    // ponytail: in-memory SignalR reaches only this instance's connections; add a Redis backplane if the server scales out.
+    // in-memory SignalR reaches only this instance's connections; add a Redis backplane if the server scales out.
     public static Task Handle(ChatChanged msg, IHubContext<ChatsHub> hub) =>
         hub.Clients.Users(msg.Participants.Select(p => p.ToString()).ToList()).SendAsync("chatChanged", msg.ChatId);
 }

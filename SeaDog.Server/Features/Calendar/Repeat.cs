@@ -37,7 +37,7 @@ public static class Recurrence
     // Never ending: far enough for any query, near enough for Postgres timestamps.
     public static readonly DateTimeOffset Forever = new(9999, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
-    // ponytail: bounds a series with a pathological rule; nobody scrolls 100,000 occurrences ahead.
+    // bounds a series with a pathological rule; nobody scrolls 100,000 occurrences ahead.
     const int MaxCandidates = 100_000;
 
     public static TimeZoneInfo? FindZone(string? id) => TimeZoneInfo.TryFindSystemTimeZoneById(id ?? "", out var zone) ? zone : null;

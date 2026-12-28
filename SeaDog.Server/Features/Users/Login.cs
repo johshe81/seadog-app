@@ -25,7 +25,7 @@ public static class Login
     /// <summary>The rate-limit policy (per client address, see Program.cs) on every endpoint that checks a password, code or token anonymously.</summary>
     public const string RateLimit = "auth";
 
-    // ponytail: failures are counted in this server's memory; move the counter to the database if it runs on several instances.
+    // failures are counted in this server's memory; move the counter to the database if it runs on several instances.
     [EnableRateLimiting(RateLimit)]
     [WolverinePost("/api/users/login")]
     public static async Task<IResult> Handle(Command cmd, IDocumentSession session, IMemoryCache failures, TimeProvider time, TwoFactorPolicy policy,
@@ -65,7 +65,7 @@ public static class Login
 
     // A device that passed the code once skips it until Logout clears this cookie. It names the user and their authenticator,
     // so resetting or turning off 2FA untrusts every device.
-    // ponytail: one trusted account per device; a second account signing in with its code takes the trust over.
+    // one trusted account per device; a second account signing in with its code takes the trust over.
     public static CookieOptions DeviceCookieOptions(DateTimeOffset? expires = null) =>
         new() { HttpOnly = true, Secure = true, SameSite = SameSiteMode.Strict, Path = "/api/users", IsEssential = true, Expires = expires };
 

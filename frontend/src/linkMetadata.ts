@@ -23,7 +23,7 @@ async function fromServer(url: string): Promise<PagePreview | null> {
   return { title: metadata.title || null, image: data ? new Blob([fromBase64(data)], { type: header.slice('data:'.length).split(';')[0] }) : null };
 }
 
-// ponytail: the whole page is read into memory; fine for articles, cap the read if huge pages turn up.
+// the whole page is read into memory; fine for articles, cap the read if huge pages turn up.
 async function fromPage(url: string): Promise<PagePreview | null> {
   const res = await fetch(url);
   if (!res.ok || !res.headers.get('content-type')?.toLowerCase().startsWith('text/html')) return null;

@@ -27,7 +27,7 @@ public static partial class GetLinkPreview
         var page = await Read(http, uri, "text/html", MaxHtmlBytes, truncate: true, ct);
         if (page is null) return Results.NoContent();
 
-        // ponytail: assumes UTF-8, so titles of pages in legacy encodings may come out garbled.
+        // assumes UTF-8, so titles of pages in legacy encodings may come out garbled.
         var html = Encoding.UTF8.GetString(page.Value.Bytes);
         var meta = MetaTag().Matches(html).Select(m => Attributes(m.Value)).ToList();
         string? Meta(string key) => meta.FirstOrDefault(a => a.GetValueOrDefault("property") == key || a.GetValueOrDefault("name") == key)?.GetValueOrDefault("content") is { Length: > 0 } v ? v : null;

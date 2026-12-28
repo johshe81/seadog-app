@@ -14,7 +14,7 @@ public static class GetAndroidApk
     record Release(Asset[] Assets);
     record Asset(long Id, string Name);
 
-    // ponytail: the APK workflow finishes a few minutes after the server deploys, so an early tap gets the previous build; tag releases by build number if that bites.
+    // the APK workflow finishes a few minutes after the server deploys, so an early tap gets the previous build; tag releases by build number if that bites.
     [Authorize]
     [WolverineGet("/api/app/android-apk")]
     public static async Task<IResult> Handle(IHttpClientFactory factory, CancellationToken ct)

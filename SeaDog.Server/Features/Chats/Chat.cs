@@ -63,7 +63,7 @@ public record Message(Guid SenderId, string Text, DateTimeOffset SentAt, int Epo
     public DateTimeOffset? EditedAt { get; init; }
 }
 
-// ponytail: whole history lives in one snapshot doc; move messages to their own projection with paging when chats get long.
+// whole history lives in one snapshot doc; move messages to their own projection with paging when chats get long.
 public class Chat
 {
     public Guid Id { get; set; }

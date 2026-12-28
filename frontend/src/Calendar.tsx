@@ -49,7 +49,7 @@ export function CalendarPane({ me, at, openEventId, onAnswered, onBack }: Calend
   const nextRange = rangeOf(view, step(view, anchor, 1));
   const fetchRange = useCallback((r: string) => api<CalendarEvent[]>(`/api/events?${r}`).then(events => setLoaded(l => ({ ...l, [r]: events }))), []);
   // The neighbours are what a swipe drags in. A failed one just peeks in empty; landing on it reloads it and shows the error.
-  // ponytail: refetches both neighbours on every step, though one was just shown; skip loaded ones if the requests add up.
+  // refetches both neighbours on every step, though one was just shown; skip loaded ones if the requests add up.
   const load = useCallback(() => {
     for (const r of [previousRange, nextRange]) fetchRange(r).catch(() => {});
     return fetchRange(range).then(() => setError(''), e => setError(message(e)));

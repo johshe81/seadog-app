@@ -3,7 +3,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 /** Native plugin in android/app/src/main/java/com/seadog/app/ScreenCapturePlugin.java. */
 const ScreenCapture = registerPlugin<{ setAllowed(options: { allowed: boolean }): Promise<void> }>('ScreenCapture');
 
-// ponytail: Android only; iOS has no API to block screenshots and browsers can't either.
+// Android only; iOS has no API to block screenshots and browsers can't either.
 export const canBlockScreenCapture = () => Capacitor.getPlatform() === 'android';
 
 export function getScreenCaptureAllowed(): boolean {

@@ -7,7 +7,7 @@ using Lib.Net.Http.WebPush;
 
 namespace SeaDog.Server.Features.Notifications;
 
-// ponytail: messages are end-to-end encrypted, so pushes only say who sent one; the service worker could decrypt a preview
+// messages are end-to-end encrypted, so pushes only say who sent one; the service worker could decrypt a preview
 // with the device key in IndexedDB if that's wanted.
 public record PushRequested(Guid ChatId, Guid ActorId, Guid[] Recipients, bool Liked)
 {
@@ -60,7 +60,7 @@ public static class PushRequestedHandler
     // ChannelId must match the channel the app creates in frontend/src/notifications.ts; it carries the custom sound.
     public static FirebaseAdmin.Messaging.Message FcmMessage(Push notification, string token) => new()
     {
-#pragma warning disable CS0618 // ponytail: @capacitor/push-notifications yields registration tokens, not FIDs; move to Fid when it does.
+#pragma warning disable CS0618 // @capacitor/push-notifications yields registration tokens, not FIDs; move to Fid when it does.
         Token = token,
 #pragma warning restore CS0618
         Notification = new Notification { Title = notification.Title },

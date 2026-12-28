@@ -25,7 +25,7 @@ export function onTyping(listener: TypingListener) {
 export function connectChatHub() {
   // The default policy gives up after four attempts, and pushes are the only refresh.
   const hub = new HubConnectionBuilder()
-    // ponytail: native WebSockets can't send the SameSite=Strict cookie cross-origin, so they long-poll through native HTTP; switch to token auth if latency matters.
+    // native WebSockets can't send the SameSite=Strict cookie cross-origin, so they long-poll through native HTTP; switch to token auth if latency matters.
     .withUrl(apiBase + '/api/hubs/chats', Capacitor.isNativePlatform() ? { transport: HttpTransportType.LongPolling } : {})
     .withAutomaticReconnect({ nextRetryDelayInMilliseconds: () => retryMs })
     .build();

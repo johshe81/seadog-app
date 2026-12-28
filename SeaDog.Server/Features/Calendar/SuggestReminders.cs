@@ -13,7 +13,7 @@ public static class SuggestReminders
     public static async Task<int[]> Handle(ClaimsPrincipal principal, IQuerySession session)
     {
         var me = principal.UserId();
-        // ponytail: an unanswered invite among the latest 10 leaves fewer than 10 to learn from; fine for a hint.
+        // an unanswered invite among the latest 10 leaves fewer than 10 to learn from; fine for a hint.
         var recent = await session.Query<CalendarEvent>()
             .Where(e => e.Calendars.Contains(me))
             .OrderByDescending(e => e.CreatedAt)

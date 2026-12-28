@@ -12,7 +12,7 @@ export const emojify = (text: string) => text.replace(SMILEY_RE, (_, pre: string
 export type Emoji = { emoji: string; name: string };
 export type EmojiGroup = { name: string; emojis: Emoji[] };
 
-// ponytail: emojis newer than the device's font render as boxes; raise as devices catch up.
+// emojis newer than the device's font render as boxes; raise as devices catch up.
 const MAX_EMOJI_VERSION = 15.1;
 
 let loading: Promise<EmojiGroup[]> | undefined;

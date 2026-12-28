@@ -147,7 +147,7 @@ async function shareKey(secrets: Uint8Array[], info: Uint8Array) {
 // key | ephemeral public key | AES-GCM, keyed by ECDH(ephemeral, recipient) and ECDH(sender, recipient), so only someone
 // holding the sender's private key (or the recipient's) can make a share that opens. v3, for a recipient with ML-KEM: v2 plus
 // an ML-KEM ciphertext after the ephemeral key, whose shared secret is also in the key. A raw P-256 key starts with 0x04.
-// ponytail: the sender is still proven by P-256 only, so breaking P-256 would allow forged (not opened) shares; sign with
+// the sender is still proven by P-256 only, so breaking P-256 would allow forged (not opened) shares; sign with
 // ML-DSA if that matters.
 const AUTHENTICATED = 2;
 const HYBRID = 3;

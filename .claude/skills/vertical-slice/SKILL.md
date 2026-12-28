@@ -128,7 +128,7 @@ Register a new aggregate in `Program.cs`:
    For reactions across features, publish an event/message and handle it in the owning feature.
 5. **Shared code goes in `Common/`** only when it's not feature logic (crypto, infra, extensions).
 6. **No comments unless absolutely necessary.** The slice name and route say what it does; only
-   comment a non-obvious why or a known limitation (`// ponytail: ...`).
+   comment a non-obvious why or a known limitation (`// ...`).
 7. **Nested type names repeat** (`Command`, `Response`); `Program.cs` prefixes OpenAPI schema ids
    with the slice name so they stay unique — keep that option in place.
 
