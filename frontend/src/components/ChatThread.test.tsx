@@ -34,45 +34,52 @@ it('likes a friend\'s message with the like button or a double tap, and unlikes 
   expect(onLikeChange).toHaveBeenLastCalledWith(1, false);
 });
 
-it('likes a friend\'s message with a long press and blinks it', () => {
+it('shows the actions of any message on a long press, without liking it', () => {
   vi.useFakeTimers();
-  const { onLikeChange } = setup({ messages: [msg({}), msg({ senderId: 'me' })] });
-
-  fireEvent.pointerDown(bubbles()[1], { pointerType: 'touch' });
-  vi.advanceTimersByTime(300);
-  expect(onLikeChange).not.toHaveBeenCalled();
+  const { onLikeChange } = setup({ messages: [msg({}), msg({ senderId: 'me' }), msg({ text: '', attachment: { id: 'img', contentType: 'image/png' } })] });
 
   fireEvent.pointerDown(bubbles()[0], { pointerType: 'touch' });
-  vi.advanceTimersByTime(299);
+  act(() => vi.advanceTimersByTime(299));
   fireEvent.pointerUp(bubbles()[0]);
-  vi.advanceTimersByTime(1);
-  expect(onLikeChange).not.toHaveBeenCalled();
+  act(() => vi.advanceTimersByTime(1));
+  expect(bubbles()[0].classList).not.toContain(styles.revealed);
 
-  fireEvent.pointerDown(bubbles()[0], { pointerType: 'touch' });
-  act(() => vi.advanceTimersByTime(300));
-  expect(onLikeChange).toHaveBeenLastCalledWith(0, true);
+  for (const i of [0, 1, 2]) {
+    const target = bubbles()[i].querySelector('img') ?? bubbles()[i];
+    fireEvent.pointerDown(target, { pointerType: 'touch' });
+    act(() => vi.advanceTimersByTime(300));
+    fireEvent.pointerUp(target);
+    expect(bubbles().map(b => b.classList.contains(styles.revealed))).toEqual([0, 1, 2].map(j => j === i));
+  }
+  expect(onLikeChange).not.toHaveBeenCalled();
+  vi.useRealTimers();
+});
+
+it('blinks a message when liking it', () => {
+  setup({ messages: [msg({})] });
+
+  fireEvent.click(within(bubbles()[0]).getByRole('button', { name: 'Like message' }));
   expect(bubbles()[0].classList).toContain(styles.blink);
 
   // jsdom has no AnimationEvent, so React listens for the prefixed name.
   fireEvent(bubbles()[0], new Event('webkitAnimationEnd', { bubbles: true }));
   expect(bubbles()[0].classList).not.toContain(styles.blink);
-  vi.useRealTimers();
 });
 
-it('does not like a message from a long press or pinch inside its opened image', () => {
+it('does not show the actions from a long press inside an opened image or from a pinch', () => {
   vi.useFakeTimers();
-  const { onLikeChange } = setup({ messages: [msg({ text: '', attachment: { id: 'img', contentType: 'image/png' } })] });
+  setup({ messages: [msg({ text: '', attachment: { id: 'img', contentType: 'image/png' } })] });
   const full = bubbles()[0].querySelector('dialog img')!;
 
   fireEvent.pointerDown(full, { pointerType: 'touch' });
   act(() => vi.advanceTimersByTime(300));
-  expect(onLikeChange).not.toHaveBeenCalled();
+  expect(bubbles()[0].classList).not.toContain(styles.revealed);
 
   fireEvent.pointerDown(bubbles()[0], { pointerType: 'touch', pointerId: 1 });
   fireEvent.pointerDown(bubbles()[0], { pointerType: 'touch', pointerId: 2 });
   fireEvent.pointerCancel(bubbles()[0]);
   act(() => vi.advanceTimersByTime(300));
-  expect(onLikeChange).not.toHaveBeenCalled();
+  expect(bubbles()[0].classList).not.toContain(styles.revealed);
   vi.useRealTimers();
 });
 

@@ -121,10 +121,7 @@ export function ChatThread({ title, chatTitle, onRename, messages, firstMessageI
     onPointerDown: (e: PointerEvent) => {
       // A second finger (a pinch) must not leave the first finger's timer running.
       endPress();
-      if (e.pointerType === 'touch' && !(e.target as Element).closest('dialog')) pressTimer.current = window.setTimeout(() => {
-        setRevealed(index);
-        toggleLike?.();
-      }, LONG_PRESS_MS);
+      if (e.pointerType === 'touch' && !(e.target as Element).closest('dialog')) pressTimer.current = window.setTimeout(() => setRevealed(index), LONG_PRESS_MS);
     },
     onPointerUp: endPress,
     onPointerCancel: endPress,

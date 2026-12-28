@@ -59,7 +59,7 @@ export function ImageAttachment({ src, alt = 'Photo', width, height, others = []
         }}>
         {others.slice(0, LAYERS_BEHIND).map((s, i) =>
           <img key={s} className={styles.behind} data-layer={i + 1} src={urls[i + 1]} alt="" loading="lazy" draggable={false} />)}
-        {/* Long-pressing an image would open the browser's image menu instead of revealing the like button. */}
+        {/* Long-pressing an image would open the browser's image menu instead of revealing the message's actions. */}
         <img src={url} alt={alt} loading="lazy" draggable={false} onContextMenu={e => e.preventDefault()}
           style={ratio ? { '--ratio': ratio } as CSSProperties : undefined}
           onLoad={e => {
