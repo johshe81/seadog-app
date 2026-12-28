@@ -6,7 +6,8 @@ if (builder.ExecutionContext.IsRunMode)
     Process.Start("docker", "desktop start --timeout 120").WaitForExit();
 
 var chatdb = builder.AddPostgres("postgres")
-    .WithDataVolume()
+    // Aspire's default name depends on the folder path, so moving the repo would start an empty database.
+    .WithDataVolume("seadog.apphost-1fff3b0c26-postgres-data")
     .WithHostPort(5432)
     .AddDatabase("chatdb");
 
