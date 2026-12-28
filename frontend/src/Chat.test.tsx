@@ -447,6 +447,20 @@ it('deletes a GIF by its full-chat index', async () => {
   await waitFor(() => expect(sent('DELETE', '/api/chats/c1/messages/3/gif')).toHaveLength(1));
 });
 
+it('closes the photo viewer to show why a download failed', async () => {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  HTMLDialogElement.prototype.close = function () { this.open = false; };
+  const withPhoto = { ...chat, messages: [...chat.messages, { senderId: 'ann', text: '', sentAt: now(), epoch: 0, likedBy: [], attachment: { id: 'gone', contentType: 'image/jpeg' } }] };
+  calls = fakeServer({ 'GET /api/chats/c1': withPhoto, 'GET /api/chats/c1?from=3': withPhoto, 'POST /api/chats/c1/read': undefined });
+  await renderChat();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Open photo' }));
+  const viewer = screen.getByRole<HTMLDialogElement>('dialog', { name: 'Photo' });
+  fireEvent.click(screen.getByRole('button', { name: 'Download photo' }));
+  expect((await screen.findByRole('alert')).textContent).toBe('Request failed (404)');
+  await waitFor(() => expect(viewer.open).toBe(false));
+});
+
 const previewLookups = () => calls.filter(c => c.path.startsWith('/api/link-preview')).map(c => c.path);
 
 it('on the web asks the server only about links that are sent, then adds the preview with the image shrunk and uploaded encrypted', async () => {

@@ -1,4 +1,4 @@
-import type { KeyboardEvent, ReactNode, Ref } from 'react';
+import type { ComponentProps, KeyboardEvent, ReactNode, Ref } from 'react';
 import { Button } from './Button';
 import styles from './Lightbox.module.css';
 import './tokens.css';
@@ -15,13 +15,14 @@ type LightboxProps = {
   onClose?: () => void;
   /** Keys pressed anywhere in the open lightbox, e.g. arrows to step through a gallery. */
   onKeyDown?: (e: KeyboardEvent<HTMLDialogElement>) => void;
-};
+} & Pick<ComponentProps<'dialog'>, 'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel'>;
 
 /** A full-screen modal over a dark backdrop for viewing one thing large; closes on the backdrop, the close button or Escape. Tab cycles
  * through its controls without leaving it. */
-export function Lightbox({ ref, label, children, className, onClose, onKeyDown }: LightboxProps) {
+export function Lightbox({ ref, label, children, className, onClose, onKeyDown, ...pointerHandlers }: LightboxProps) {
   return (
     <dialog
+      {...pointerHandlers}
       ref={ref}
       className={className ? `${styles.dialog} ${className}` : styles.dialog}
       aria-label={label}

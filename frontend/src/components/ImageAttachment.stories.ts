@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, waitFor } from 'storybook/test';
+import { expect, fn, userEvent, waitFor } from 'storybook/test';
 import { ImageAttachment } from './ImageAttachment';
 
 const shade = (fill: string, width = 1200, height = 800) =>
@@ -8,7 +8,7 @@ const photo = shade('#9e9e9e');
 
 const meta = {
   component: ImageAttachment,
-  args: { src: photo },
+  args: { src: photo, onDownload: fn(async () => true) },
 } satisfies Meta<typeof ImageAttachment>;
 
 export default meta;
@@ -16,10 +16,12 @@ type Story = StoryObj<typeof meta>;
 
 export const Thumbnail: Story = {};
 export const Opened: Story = {
-  play: async ({ canvas }) => {
+  play: async ({ canvas, args }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Open photo' }));
     const dialog = canvas.getByRole('dialog', { name: 'Photo' });
     await expect(dialog).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Download photo' }));
+    await expect(args.onDownload).toHaveBeenCalledWith(0);
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(dialog).not.toBeVisible());
   },
@@ -30,7 +32,7 @@ export const Stack: Story = {
 };
 export const Gallery: Story = {
   args: Stack.args,
-  play: async ({ canvas }) => {
+  play: async ({ canvas, args }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Open 4 photos' }));
     const dialog = canvas.getByRole('dialog', { name: 'Photo 1 of 4' });
     await expect(dialog).toBeVisible();
@@ -38,5 +40,7 @@ export const Gallery: Story = {
     await expect(canvas.getByRole('dialog', { name: 'Photo 2 of 4' })).toBeVisible();
     await userEvent.keyboard('{ArrowLeft}{ArrowLeft}');
     await expect(canvas.getByRole('dialog', { name: 'Photo 4 of 4' })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Download photo' }));
+    await expect(args.onDownload).toHaveBeenCalledWith(3);
   },
 };

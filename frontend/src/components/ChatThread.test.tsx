@@ -10,7 +10,7 @@ const msg = (m: Partial<Message>): Message => ({ senderId: 'friend', text: 'hi',
 
 const setup = (props: Partial<ComponentProps<typeof ChatThread>> = {}) => {
   const handlers = {
-    onTextChange: vi.fn(), onSend: vi.fn(), onAttach: vi.fn(), onSendGif: vi.fn(), onDownloadAttachment: vi.fn(), onDeleteAttachments: vi.fn(), onDeleteGif: vi.fn(),
+    onTextChange: vi.fn(), onSend: vi.fn(), onAttach: vi.fn(), onSendGif: vi.fn(), onDownloadAttachments: vi.fn().mockResolvedValue(true), onDeleteAttachments: vi.fn(), onDeleteGif: vi.fn(),
     onLikeChange: vi.fn(), onEdit: vi.fn(), onCancelEdit: vi.fn(), onBack: vi.fn(), onPlayAudio: vi.fn(),
   };
   render(<ChatThread title="Friend" meId="me" nameOf={id => (id === 'me' ? 'You' : 'Friend')} text="" messages={[]}
@@ -135,11 +135,11 @@ it('downloads any file but deletes only own files after confirming', () => {
   const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
   vi.stubGlobal('confirm', confirm);
   const image = { id: 'img', contentType: 'image/png' };
-  const { onDownloadAttachment, onDeleteAttachments } = setup({ messages: [msg({ senderId: 'me', text: '', attachment: image }), msg({ text: '', attachment: { id: 'a', contentType: 'audio/mpeg' } })] });
+  const { onDownloadAttachments, onDeleteAttachments } = setup({ messages: [msg({ senderId: 'me', text: '', attachment: image }), msg({ text: '', attachment: { id: 'a', contentType: 'audio/mpeg' } })] });
 
   expect(screen.getAllByRole('button', { name: 'Delete file' })).toHaveLength(1);
   fireEvent.click(screen.getAllByRole('button', { name: 'Download file' })[1]);
-  expect(onDownloadAttachment).toHaveBeenCalledWith('a');
+  expect(onDownloadAttachments).toHaveBeenCalledWith(['a']);
 
   fireEvent.click(screen.getByRole('button', { name: 'Delete file' }));
   expect(onDeleteAttachments).not.toHaveBeenCalled();
@@ -169,30 +169,42 @@ it('stacks photos sent together into one bubble, but not other files, other send
 
 it('downloads and deletes every photo of a stack at once', () => {
   vi.stubGlobal('confirm', vi.fn().mockReturnValue(true));
-  const { onDownloadAttachment, onDeleteAttachments } = setup({ messages: [
+  const { onDownloadAttachments, onDeleteAttachments } = setup({ messages: [
     msg({ senderId: 'me', text: '', attachment: { id: 'a', contentType: 'image/jpeg', group: 'g1' } }),
     msg({ senderId: 'me', text: '', attachment: { id: 'b', contentType: 'image/jpeg', group: 'g1' } }),
   ] });
 
-  fireEvent.click(screen.getByRole('button', { name: 'Download 2 photos' }));
-  expect(onDownloadAttachment.mock.calls).toEqual([['a'], ['b']]);
+  expect(screen.getByTitle('Download all')).toBe(screen.getByRole('button', { name: 'Download 2 photos' }));
+  fireEvent.click(screen.getByTitle('Download all'));
+  expect(onDownloadAttachments.mock.calls).toEqual([[['a', 'b']]]);
   fireEvent.click(screen.getByRole('button', { name: 'Delete 2 photos' }));
   expect(confirm).toHaveBeenCalledWith('Delete these 2 photos for everyone?');
   expect(onDeleteAttachments).toHaveBeenCalledWith(['a', 'b']);
   vi.unstubAllGlobals();
 });
 
+it('downloads only the photo shown in the viewer', () => {
+  const { onDownloadAttachments } = setup({ messages: [
+    msg({ text: '', attachment: { id: 'a', contentType: 'image/jpeg', group: 'g1' } }),
+    msg({ text: '', attachment: { id: 'b', contentType: 'image/jpeg', group: 'g1' } }),
+  ] });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Next photo', hidden: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Download photo', hidden: true }));
+  expect(onDownloadAttachments.mock.calls).toEqual([[['b']]]);
+});
+
 it('shows documents by name, or by kind when unnamed, and downloads them when opened', () => {
   const sheet = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-  const { onDownloadAttachment } = setup({ messages: [
+  const { onDownloadAttachments } = setup({ messages: [
     msg({ text: '', attachment: { id: 'named', contentType: sheet, name: 'Budget.xlsx' } }),
     msg({ text: '', attachment: { id: 'old', contentType: sheet } }),
   ] });
   expect(screen.getAllByText('Excel spreadsheet')).toHaveLength(2);
   fireEvent.click(screen.getByRole('button', { name: 'Download Budget.xlsx' }));
-  expect(onDownloadAttachment).toHaveBeenCalledWith('named');
+  expect(onDownloadAttachments).toHaveBeenCalledWith(['named']);
   fireEvent.click(screen.getByRole('button', { name: 'Download excel spreadsheet' }));
-  expect(onDownloadAttachment).toHaveBeenCalledWith('old');
+  expect(onDownloadAttachments).toHaveBeenCalledWith(['old']);
 });
 
 it('marks deleted files and edited messages', () => {
@@ -495,7 +507,7 @@ it('shows animated dots after the last message for each person typing', () => {
 
 it('fades out the dots of someone who stopped typing before removing them, unless they start again', () => {
   const props = { title: 'Friend', meId: 'me', nameOf: () => 'Friend', text: '', messages: [msg({})], attachmentUrl: (id: string) => id,
-    onTextChange: vi.fn(), onSend: vi.fn(), onAttach: vi.fn(), onSendGif: vi.fn(), onDownloadAttachment: vi.fn(), onDeleteAttachments: vi.fn(), onDeleteGif: vi.fn(),
+    onTextChange: vi.fn(), onSend: vi.fn(), onAttach: vi.fn(), onSendGif: vi.fn(), onDownloadAttachments: vi.fn().mockResolvedValue(true), onDeleteAttachments: vi.fn(), onDeleteGif: vi.fn(),
     onLikeChange: vi.fn(), onEdit: vi.fn(), onCancelEdit: vi.fn(), onBack: vi.fn(), onPlayAudio: vi.fn() };
   const { container, rerender } = render(<ChatThread {...props} typing={['friend']} />);
   const leaving = () => container.querySelector(`.${styles.leaving}`);

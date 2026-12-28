@@ -33,7 +33,7 @@ const meta = {
     onSendGif: fn(),
     attachmentUrl: id => id,
     onPlayAudio: fn(),
-    onDownloadAttachment: fn(),
+    onDownloadAttachments: fn(async () => true),
     onDeleteAttachments: fn(),
     onDeleteGif: fn(),
     onLikeChange: fn(),
@@ -139,7 +139,7 @@ export const DeletingFile: Story = {
     await expect(downloads).toHaveLength(2);
     await userEvent.click(downloads[0].closest('li')!);
     await userEvent.click(downloads[0]);
-    await expect(args.onDownloadAttachment).toHaveBeenCalledWith('theirs');
+    await expect(args.onDownloadAttachments).toHaveBeenCalledWith(['theirs']);
     const del = canvas.getAllByRole('button', { name: 'Delete file' });
     await expect(del).toHaveLength(1);
     await userEvent.click(del[0].closest('li')!);

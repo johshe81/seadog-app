@@ -4,7 +4,7 @@ import { api, apiBase, ApiError, AVATAR_SIDE, displayName, message, type Chat, t
 import { onChatChanged, onTyping } from './chatHub';
 import { context, currentKey, decryptChat, keyChangedMessage, newEpoch, untrustedKeys } from './chatKeys';
 import { emojify } from './emoji';
-import { downloadFile, registerFile } from './attachments';
+import { downloadFiles, registerFile } from './attachments';
 import { compressImage, imageSize } from './compressImage';
 import { encrypt, encryptText, type PrivateKey } from './e2e';
 import { firstLink } from './linkify';
@@ -334,10 +334,19 @@ export function ChatView({ chatId, meId, privateKey, friends, onSend, onRead, on
 
   const fileUrl = (id: string) => attachmentUrl(chatId, id);
 
-  const downloadAttachment = (id: string) => {
+  const downloadAttachments = async (ids: string[]) => {
     setError('');
-    const attachment = chat?.messages.find(m => m.attachment?.id === id)?.attachment;
-    if (attachment) downloadFile(fileUrl(id), safeName(attachment.name, attachment.contentType)).catch(e => setError(message(e)));
+    const files = ids.flatMap(id => {
+      const attachment = chat?.messages.find(m => m.attachment?.id === id)?.attachment;
+      return attachment ? [{ url: fileUrl(id), name: safeName(attachment.name, attachment.contentType) }] : [];
+    });
+    try {
+      await downloadFiles(files);
+      return true;
+    } catch (e) {
+      setError(message(e));
+      return false;
+    }
   };
 
   const deleteAttachments = async (ids: string[]) => {
@@ -450,7 +459,7 @@ export function ChatView({ chatId, meId, privateKey, friends, onSend, onRead, on
         attachmentUrl={fileUrl}
         playingAudio={nowPlaying.playing ? nowPlaying.track?.src : undefined}
         onPlayAudio={(src, title) => playClip({ src, title })}
-        onDownloadAttachment={downloadAttachment}
+        onDownloadAttachments={downloadAttachments}
         onLikeChange={setLiked}
         onEdit={startEdit}
         onCancelEdit={cancelEdit}
