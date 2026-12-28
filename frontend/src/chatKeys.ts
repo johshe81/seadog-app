@@ -72,13 +72,17 @@ export async function decryptChat(chat: EncryptedChat, privateKey: PrivateKey): 
 export function currentKey(chat: Chat) {
   const key = chat.keys.get(chat.epoch);
   if (!key) throw new Error('This chat’s key isn’t shared with this device yet. Try again in a moment.');
-  if (!chat.keyVerified) throw new Error('This chat’s key is being replaced. Try again in a moment.');
+  if (chat.needsNewKey || !chat.keyVerified) throw new Error('This chat’s key is being replaced. Try again in a moment.');
   return key;
 }
 
 const PINS = 'seadog-pinned-keys';
+// Pins storage refused (full or blocked), so a key accepted now isn't asked about again until the app restarts.
+const unsaved = new Map<string, Record<string, string>>();
 
 function readPins(meId: string): Record<string, string> {
+  const kept = unsaved.get(meId);
+  if (kept) return { ...kept };
   try {
     return JSON.parse(localStorage.getItem(`${PINS}:${meId}`) ?? '{}');
   } catch {
@@ -89,12 +93,13 @@ function readPins(meId: string): Record<string, string> {
 function writePins(meId: string, pins: Record<string, string>) {
   try {
     localStorage.setItem(`${PINS}:${meId}`, JSON.stringify(pins));
+    unsaved.delete(meId);
   } catch {
-    // Without storage every key is new again next time, as on a new device.
+    unsaved.set(meId, pins);
   }
 }
 
-/** Pins a key known to be right, such as this user's own after unlocking with it. */
+/** Pins a key known to be right: this user's own after unlocking with it, or a changed one the user accepted. */
 export function trustKey(meId: string, user: UserView) {
   if (user.publicKey) writePins(meId, { ...readPins(meId), [user.id]: user.publicKey });
 }
@@ -104,17 +109,16 @@ export const keyChangedMessage = (people: UserView[]) =>
 
 /**
  * Trust on first use: the server hands out public keys, so this device pins each person's key the first time it sees it,
- * and a later change needs the user's OK before anything is sealed to it or sent. Returns the changed keys the user
- * didn't accept (none means all are trusted).
+ * and a later change needs the user's OK (then trustKey) before anything is sealed to it or sent. Returns the people whose
+ * key changed (none means all are trusted).
  */
 export function untrustedKeys(meId: string, members: UserView[]) {
   const pins = readPins(meId);
   // Adding ML-KEM to a pinned P-256 key keeps it, so it isn't a change; the new key gets pinned below.
   const changed = members.filter(m => m.publicKey && pins[m.id] && pins[m.id] !== m.publicKey && pins[m.id] !== identityKey(m.publicKey));
-  if (changed.length && !confirm(`${keyChangedMessage(changed)}\n\nTrust the new key?`)) return changed;
-  for (const m of members) if (m.publicKey) pins[m.id] = m.publicKey;
+  for (const m of members) if (m.publicKey && !changed.includes(m)) pins[m.id] = m.publicKey;
   writePins(meId, pins);
-  return [];
+  return changed;
 }
 
 /** A key for a new epoch made by `meId` (one of `members`), sealed to everyone given, with the custom title (if any) re-encrypted for it. */
@@ -122,7 +126,8 @@ export async function newEpoch(meId: string, privateKey: PrivateKey, members: Us
   const missing = members.find(m => !m.publicKey);
   if (missing) throw new Error(`${displayName(missing)} needs to log in once before they can chat.`);
   const untrusted = untrustedKeys(meId, members);
-  if (untrusted.length) throw new Error(keyChangedMessage(untrusted));
+  if (untrusted.length && !confirm(`${keyChangedMessage(untrusted)}\n\nTrust the new key?`)) throw new Error(keyChangedMessage(untrusted));
+  untrusted.forEach(u => trustKey(meId, u));
   const mine = members.find(m => m.id === meId)?.publicKey;
   if (!mine) throw new Error('Your security key is missing. Log in again.');
   const { key, keys } = await newChatKey(members.map(m => ({ id: m.id, publicKey: m.publicKey! })), { privateKey, publicKey: mine });

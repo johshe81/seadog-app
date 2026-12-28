@@ -41,7 +41,8 @@ builder.Services.AddMarten(opts =>
 {
     opts.Connection(builder.Configuration.GetConnectionString("chatdb")
         ?? throw new InvalidOperationException("Connection string 'chatdb' is missing (env var ConnectionStrings__chatdb)."));
-    opts.AutoCreateSchemaObjects = AutoCreate.All;
+    // Not All: that drops and recreates a table it can't change in place, losing its rows.
+    opts.AutoCreateSchemaObjects = AutoCreate.CreateOrUpdate;
     opts.Projections.Snapshot<Chat>(SnapshotLifecycle.Inline);
     opts.Projections.Snapshot<CalendarEvent>(SnapshotLifecycle.Inline);
     // Numeric revisions keep the bigint mt_version column the User snapshot used to have (Postgres can't migrate it to the uuid

@@ -2,7 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { api, apiBase, ApiError, AVATAR_SIDE, displayName, message, type Chat, type EncryptedChat, type Gif, type LinkPreview, type UserView } from './api';
 import { onChatChanged, onTyping } from './chatHub';
-import { context, currentKey, decryptChat, keyChangedMessage, newEpoch, untrustedKeys } from './chatKeys';
+import { context, currentKey, decryptChat, keyChangedMessage, newEpoch, trustKey, untrustedKeys } from './chatKeys';
 import { emojify } from './emoji';
 import { downloadFiles, registerFile } from './attachments';
 import { compressImage, imageSize } from './compressImage';
@@ -40,6 +40,8 @@ type ChatViewProps = {
   /** After a friend's photo changes, so the friends and chat lists show it too. */
   onFriendsChanged?: () => void;
 };
+
+const keyUnusable = (c: Chat) => c.needsNewKey || !c.keys.has(c.epoch) || !c.keyVerified;
 
 export function ChatView({ chatId, meId, privateKey, friends, onSend, onRead, onFriendsChanged }: ChatViewProps) {
   const [chat, setChat] = useState<Chat | null>(null);
@@ -83,9 +85,10 @@ export function ChatView({ chatId, meId, privateKey, friends, onSend, onRead, on
   const latestLoad = useRef(0);
   // Reloads keep every page already loaded, so scrolling up isn't undone by a new message.
   const from = useRef<number>(undefined);
-  const rekeyed = useRef(false);
-  // People whose new key the user didn't accept; nothing is sent until they reopen the chat and accept it.
-  const untrusted = useRef<UserView[]>(undefined);
+  // The members' public keys the chat key was last replaced for.
+  const rekeyedFor = useRef<string>(undefined);
+  // People whose new key the user hasn't accepted; nothing is sent until they do.
+  const [untrusted, setUntrusted] = useState<UserView[]>([]);
   const fetchChat = useCallback((start?: number) => {
     const id = ++latestLoad.current;
     return api<EncryptedChat>(`/api/chats/${chatId}${start === undefined ? '' : `?from=${start}`}`).then(async encrypted => {
@@ -102,14 +105,16 @@ export function ChatView({ chatId, meId, privateKey, friends, onSend, onRead, on
       if (newestSeen.current !== undefined && newest > newestSeen.current) c.messages.slice(newestSeen.current - newest).forEach(m => stopTyping(m.senderId));
       newestSeen.current = Math.max(newestSeen.current ?? 0, newest);
       setChat(c);
-      if (!untrusted.current) {
-        untrusted.current = untrustedKeys(meId, c.members);
-        if (untrusted.current.length) setError(keyChangedMessage(untrusted.current));
-      }
+      // On every load, since a key can change while the chat is open. Asked in the page: a confirm() popping up mid-typing could
+      // be accepted by the Enter meant to send.
+      const changed = untrustedKeys(meId, c.members);
+      setUntrusted(changed);
       // Someone reset their password (or a share was made wrongly), so the current key can't be opened by everyone, or no
-      // member provably made it (see decryptChat); whoever opens the chat first replaces it, once per visit.
-      if ((c.needsNewKey || !c.keys.has(c.epoch) || !c.keyVerified) && !rekeyed.current && !untrusted.current.length) {
-        rekeyed.current = true;
+      // member provably made it (see decryptChat); whoever opens the chat first replaces it, once per set of public keys so
+      // that devices that can't open each other's keys don't replace them forever.
+      const publicKeys = c.members.map(m => m.publicKey).join();
+      if (keyUnusable(c) && rekeyedFor.current !== publicKeys && !changed.length) {
+        rekeyedFor.current = publicKeys;
         const { keys, title } = await newEpoch(meId, privateKey, c.members.filter(m => m.publicKey), { text: c.customTitle, chatId, epoch: c.epoch + 1 });
         // A conflict means someone else got there first.
         await api(`/api/chats/${chatId}/keys`, { epoch: c.epoch, keys, title }).catch(() => {});
@@ -120,13 +125,19 @@ export function ChatView({ chatId, meId, privateKey, friends, onSend, onRead, on
 
   /** The key to encrypt with for `epoch` (the current one by default), refused while a changed key isn't accepted. */
   const keyFor = (c: Chat, epoch = c.epoch) => {
-    if (untrusted.current?.length) throw new Error(keyChangedMessage(untrusted.current));
+    if (untrusted.length) throw new Error('Trust the new security key first.');
     if (epoch === c.epoch) return currentKey(c);
     const key = c.keys.get(epoch);
     if (!key) throw new Error('This message can’t be edited on this device.');
     return key;
   };
   const load = useCallback(() => fetchChat(from.current), [fetchChat]);
+
+  const trustNewKeys = () => {
+    untrusted.forEach(u => trustKey(meId, u));
+    setError('');
+    load();
+  };
 
   const loadingOlder = useRef(false);
   const loadOlder = () => {
@@ -171,7 +182,10 @@ export function ChatView({ chatId, meId, privateKey, friends, onSend, onRead, on
   // A 409 means the chat's key changed meanwhile (someone joined); reloading picks up the new one.
   const failed = (err: unknown) => {
     setError(message(err));
-    if (err instanceof ApiError && err.status === 409) load();
+    const blocked = !!chat && keyUnusable(chat);
+    // Replacing the key may have failed, so trying to send tries that again too.
+    if (blocked) rekeyedFor.current = undefined;
+    if (blocked || (err instanceof ApiError && err.status === 409)) load();
   };
 
   const uploadLinkImage = async (key: CryptoKey, epoch: number, image: Blob) => {
@@ -448,6 +462,8 @@ export function ChatView({ chatId, meId, privateKey, friends, onSend, onRead, on
         sending={sending}
         editing={editing !== null}
         error={error}
+        keyWarning={untrusted.length ? keyChangedMessage(untrusted) : undefined}
+        onTrustKey={trustNewKeys}
         typing={typing}
         onTextChange={changeText}
         onSend={send}

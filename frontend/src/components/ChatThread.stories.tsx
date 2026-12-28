@@ -334,6 +334,19 @@ export const EditingMessage: Story = {
     await expect(args.onCancelEdit).toHaveBeenCalled();
   },
 };
+export const KeyChanged: Story = {
+  args: {
+    text: 'See you at noon',
+    keyWarning: 'Ada has a new security key. That happens when someone resets their password, but it could also mean someone else is trying to read this chat. Check with them before you go on.',
+    onTrustKey: fn(),
+  },
+  play: async ({ args, canvas }) => {
+    await userEvent.type(canvas.getByRole('textbox', { name: 'Message' }), '{Enter}');
+    await expect(args.onTrustKey).not.toHaveBeenCalled();
+    await userEvent.click(canvas.getByRole('button', { name: 'Trust new key' }));
+    await expect(args.onTrustKey).toHaveBeenCalledOnce();
+  },
+};
 export const RenamingChat: Story = {
   play: async ({ args, canvas }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Did the deploy go out?' }));

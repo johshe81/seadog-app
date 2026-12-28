@@ -337,6 +337,11 @@
   line-height: 16px;
 }
 
+.trust {
+  align-self: flex-start;
+  margin-bottom: var(--space-2);
+}
+
 /* The negative margin evens out its 2px of border against the sidebar menu's 1px top line, so their top edges line up. */
 .composer {
   display: flex;
