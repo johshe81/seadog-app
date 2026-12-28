@@ -1,5 +1,8 @@
 {
   "appHost": {
     "path": "SeaDog.AppHost/SeaDog.AppHost.csproj"
+  },
+  "sdk": {
+    "version": "17.0.2"
   }
 }
