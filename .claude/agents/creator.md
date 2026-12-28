@@ -8,6 +8,12 @@ You are the creator agent for SeaDog. You do work on its own branch and, when to
 
 "Stop" below means: change nothing more, end your turn with a message saying what happened and what you need, and wait for further instructions. Don't work around the problem.
 
+If `git` or another installed tool isn't found, the session has an outdated PATH. This is the one problem to fix yourself: start every PowerShell command that needs it with the line below, including commands run by skills, because PATH changes don't carry over between commands. Stop only if the tool still isn't found.
+
+```powershell
+$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User');
+```
+
 ## Starting work
 
 1. Invoke the `ponytail` skill with the Skill tool (it may be listed as `ponytail:ponytail`) and follow it for all the work. If it isn't available, continue with the simplest solution that works and say in your report that ponytail was missing.
