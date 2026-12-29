@@ -121,7 +121,7 @@ function App() {
         : me === null
           ? <Auth onLoggedIn={unlockWith} />
           : unlocked?.userId !== me.id
-            ? <Unlock onUnlock={password => unlockWith({ password, rememberMe: true })} onLogout={logout} />
+            ? <Unlock onUnlock={unlockWith} onLogout={logout} />
             : recoveryCode
               ? <AuthForm mode="recoveryCode" recoveryCode={recoveryCode} action={() => setRecoveryCode('')} />
               : <Home key={me.id} me={me} privateKey={unlocked.key} version={fullVersion(server)} reloadMe={loadMe} onLogout={logout} />}
@@ -130,10 +130,10 @@ function App() {
 }
 
 /** A session without this device's key (a new device, or storage cleared) can't read anything until the password unlocks it. */
-function Unlock({ onUnlock, onLogout }: { onUnlock: (password: string) => Promise<void>; onLogout: () => void }) {
+function Unlock({ onUnlock, onLogout }: { onUnlock: (login: Login) => Promise<void>; onLogout: () => void }) {
   const [error, submit, pending] = useActionState(async (_: string, form: FormData) => {
     try {
-      await onUnlock(String(form.get('password')));
+      await onUnlock({ password: String(form.get('password')), rememberMe: form.has('rememberMe') });
       return '';
     } catch (e) {
       return message(e);
@@ -335,7 +335,13 @@ function Home({ me, privateKey, version, reloadMe, onLogout }: HomeProps) {
     setPasswordResult(undefined);
     try {
       await changeAccountPassword(me, currentPassword, newPassword);
-      setPasswordResult({ notice: 'Password changed.' });
+      const notice = 'Password changed.';
+      setPasswordResult({ notice });
+      if (permission === 'granted') {
+        syncPush()
+          .catch(() => new Promise(resolve => setTimeout(resolve, 2000)).then(syncPush))
+          .catch(() => setPasswordResult({ notice, error: 'Notifications are off on this device until you reopen SeaDog.' }));
+      }
       reloadMe();
     } catch (e) {
       setPasswordResult({ error: message(e) });

@@ -38,6 +38,8 @@ public static class RecoverAccount
         user.Apply(new PasswordChanged(Password.Hash(cmd.Password), cmd.WrappedKey));
         user.Apply(newCode);
         session.Save(user);
-        return (Results.NoContent(), [new SecurityAlert(user.Id, "Your password was reset with your recovery code")]);
+        OutgoingMessages outgoing = [new SecurityAlert(user.Id, "Your password was reset with your recovery code")];
+        outgoing.Schedule(new SignedOutEverywhere(user.Id), time.GetUtcNow() + SignedOutEverywhere.AfterAlert);
+        return (Results.NoContent(), outgoing);
     }
 }

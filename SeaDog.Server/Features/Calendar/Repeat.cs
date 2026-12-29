@@ -59,7 +59,8 @@ public static class Recurrence
         {
             if (repeat.Until is { } until && DateOnly.FromDateTime(local) > until) yield break;
             var start = new DateTimeOffset(local, zone.GetUtcOffset(local));
-            yield return new(start, start + length);
+            // A series that lasts thousands of years would overflow, and fail every calendar it's on.
+            yield return new(start, length < Forever - start ? start + length : Forever);
             if (++count == repeat.Count) yield break;
         }
     }

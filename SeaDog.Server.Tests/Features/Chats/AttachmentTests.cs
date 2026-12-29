@@ -3,6 +3,7 @@ using System.Text;
 using Amazon.S3;
 using Amazon.S3.Model;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.Extensions.DependencyInjection;
 using SeaDog.Server.Common;
 using SeaDog.Server.Features.Chats;
 using SeaDog.Server.Features.Notifications;
@@ -16,14 +17,31 @@ public class SendAttachmentTests
     readonly Storage options = new() { Bucket = "bucket" };
     readonly Guid me = Guid.NewGuid(), friend = Guid.NewGuid();
 
+    readonly IMessageBus bus = Substitute.For<IMessageBus>();
+
     static FormFile File(string contentType, byte[] body) =>
         new(new MemoryStream(body), 0, body.Length, "file", "file") { Headers = new HeaderDictionary(), ContentType = contentType };
 
     async Task<(IResult Result, List<object> Appended, List<object> Outgoing)> Send(Chat chat, IFormFile file, int? epoch = 0, string? name = null, int? width = null, int? height = null, Guid? group = null)
     {
         var (stream, appended) = Fakes.Stream(chat, chat.Id);
-        var (result, outgoing) = await SendAttachment.Handle(file, epoch, name, width, height, group, stream, Fakes.Principal(me), s3, options, default);
+        var context = new DefaultHttpContext { RequestServices = new ServiceCollection().AddSingleton(bus).BuildServiceProvider() };
+        var (result, outgoing) = await SendAttachment.Handle(file, epoch, name, width, height, group, stream, Fakes.Principal(me), s3, options, context, default);
         return (result, appended, outgoing);
+    }
+
+    [Fact]
+    public async Task Schedules_a_check_apart_from_the_message_that_deletes_the_file_if_it_was_never_sent()
+    {
+        var chat = Fakes.Chat(me, friend);
+
+        var (_, appended, outgoing) = await Send(chat, File("image/png", [1]));
+
+        var id = Assert.IsType<MessageSent>(Assert.Single(appended)).Attachment!.Id;
+        var args = Assert.Single(bus.ReceivedCalls()).GetArguments();
+        Assert.Equal(new LinkImageCheckDue(chat.Id, id), args[0]);
+        Assert.Equal(UnsentLinkImageHandler.Delay, Assert.IsType<DeliveryOptions>(args[1]).ScheduleDelay);
+        Assert.Empty(outgoing.OfType<LinkImageCheckDue>());
     }
 
     [Fact]
@@ -147,6 +165,7 @@ public class SendAttachmentTests
         Assert.Equal(415, result.Status());
         Assert.Empty(appended);
         Assert.Empty(s3.ReceivedCalls());
+        Assert.Empty(bus.ReceivedCalls());
     }
 
     [Fact]

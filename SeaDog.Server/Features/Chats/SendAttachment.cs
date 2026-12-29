@@ -65,7 +65,7 @@ public static class SendAttachment
     // ride in the query string since the body is the file.
     [Authorize]
     [WolverinePost("/api/chats/{chatId}/attachments")]
-    public static async Task<(IResult, OutgoingMessages)> Handle(IFormFile file, int? epoch, string? name, int? width, int? height, Guid? group, [WriteAggregate("chatId")] IEventStream<Chat> chat, ClaimsPrincipal principal, IAmazonS3 storage, Storage options, CancellationToken ct)
+    public static async Task<(IResult, OutgoingMessages)> Handle(IFormFile file, int? epoch, string? name, int? width, int? height, Guid? group, [WriteAggregate("chatId")] IEventStream<Chat> chat, ClaimsPrincipal principal, IAmazonS3 storage, Storage options, HttpContext context, CancellationToken ct)
     {
         var senderId = principal.UserId();
         if (!chat.Aggregate!.Participants.Contains(senderId)) return (Results.Problem("Not a participant.", statusCode: 403), []);
@@ -78,6 +78,9 @@ public static class SendAttachment
         var chatId = chat.Aggregate.Id;
         var sized = contentType.StartsWith("image/") && width > 0 && height > 0;
         var attachment = new Attachment(Guid.NewGuid(), contentType, string.IsNullOrEmpty(name) ? null : name, sized ? width : null, sized ? height : null, group == Guid.Empty ? null : group);
+        // In its own scope, so it's kept even when this message isn't saved (two sends at once), which is when the file is unused.
+        await using (var scope = context.RequestServices.CreateAsyncScope())
+            await scope.ServiceProvider.GetRequiredService<IMessageBus>().ScheduleAsync(new LinkImageCheckDue(chatId, attachment.Id), UnsentLinkImageHandler.Delay);
         await using var body = file.OpenReadStream();
         await storage.PutObjectAsync(new PutObjectRequest
         {

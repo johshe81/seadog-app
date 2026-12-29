@@ -28,6 +28,15 @@ public class EditMessageTests
     }
 
     [Fact]
+    public void Limits_the_length_of_the_text()
+    {
+        var (result, appended, _) = Edit(Fakes.Chat(me, friend).Send(me, "helo"), 0, new string('x', Chat.MaxEncryptedTextLength + 1));
+
+        Assert.Equal((400, "Message is too long."), (result.Status(), result.Detail()));
+        Assert.Empty(appended);
+    }
+
+    [Fact]
     public void Replaces_the_link_preview_and_drops_it_when_the_link_is_gone()
     {
         var chat = Fakes.Chat(me, friend);

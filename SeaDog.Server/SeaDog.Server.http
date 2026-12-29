@@ -68,7 +68,7 @@ Content-Type: application/json
 POST {{Server_HostAddress}}/api/users/me/password
 Content-Type: application/json
 
-{ "currentPassword": "auth key", "newPassword": "new auth key", "wrappedKey": "..." }
+{ "currentPassword": "auth key", "newPassword": "new auth key", "wrappedKey": "...", "stopPushes": true }
 
 ### Get the private key wrapped with the recovery code (recoveryAuth is derived from the code)
 POST {{Server_HostAddress}}/api/users/recovery-key

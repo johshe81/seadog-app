@@ -5,6 +5,8 @@ import { afterEach } from 'vitest';
 configure({ asyncUtilTimeout: 5000 });
 
 Element.prototype.scrollIntoView = () => {};
+// jsdom's own says motion is fine, but it can't animate.
+window.matchMedia = media => ({ matches: false, media }) as MediaQueryList;
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
 
 afterEach(cleanup);

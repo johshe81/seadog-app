@@ -46,10 +46,11 @@ async function rewrapOwnKey(me: Me, currentPassword: string, to: CryptoKey) {
   }
 }
 
+/** Stops pushes to every device, so call syncPush again for this one. */
 export async function changePassword(me: Me, currentPassword: string, newPassword: string) {
   const next = await passwordKeys(newPassword, me.email);
   const { authKey, wrapped } = await rewrapOwnKey(me, currentPassword, next.wrapKey);
-  await api('/api/users/me/password', { currentPassword: authKey, newPassword: next.authKey, wrappedKey: wrapped });
+  await api('/api/users/me/password', { currentPassword: authKey, newPassword: next.authKey, wrappedKey: wrapped, stopPushes: true });
 }
 
 /** Wraps the private key with a new recovery code, which replaces the old one; returns the new code. */

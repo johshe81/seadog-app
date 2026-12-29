@@ -129,6 +129,28 @@ public class RepeatTests
     }
 
     [Fact]
+    public void Listing_limits_a_series_that_overlaps_itself_to_its_latest_occurrences()
+    {
+        var owner = Fakes.User();
+        var first = At(2026, 1, 1);
+        var e = CalendarEvent.Create(new EventCreated(Guid.NewGuid(), owner.Id,
+            CalendarFakes.Details(startsAt: first) with { EndsAt = first.AddYears(300), Repeat = new(RepeatUnit.Day), TimeZone = Stockholm }, DateTimeOffset.UtcNow));
+
+        var listed = ListEvents.Expand([e], new Dictionary<Guid, User> { [owner.Id] = owner }, owner.Id, At(2028, 1, 1), At(2028, 2, 1)).ToList();
+
+        Assert.Equal(ListEvents.MaxPerEvent, listed.Count);
+        Assert.Equal(31, listed.Count(o => o.StartsAt >= At(2028, 1, 1)));
+    }
+
+    [Fact]
+    public void An_occurrence_ending_past_the_last_date_is_cut_off()
+    {
+        var first = At(2026, 1, 1);
+        var occurrences = Recurrence.Occurrences(first, new(9999, 12, 31, 0, 0, 0, TimeSpan.Zero), new(RepeatUnit.Day), Stockholm).Take(400);
+        Assert.All(occurrences, o => Assert.Equal(Recurrence.Forever, o.EndsAt));
+    }
+
+    [Fact]
     public void Each_reminder_sent_schedules_the_next_occurrences()
     {
         var first = DateTimeOffset.UtcNow.AddDays(1);

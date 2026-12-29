@@ -77,6 +77,8 @@ public class Chat
 
     // Ciphertext of a 120-character title is about 700 characters.
     public const int MaxEncryptedTitleLength = 1000;
+    // About 75,000 bytes of text: far beyond any real message, but every reader loads the whole chat.
+    public const int MaxEncryptedTextLength = 100_000;
     public const string Changed = "This chat's key just changed. Try again.";
 
     public int FirstVisibleMessage(Guid userId) => JoinedAtMessage.GetValueOrDefault(userId);

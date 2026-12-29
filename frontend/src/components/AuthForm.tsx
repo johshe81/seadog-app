@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { renderSVG } from 'uqr';
 import logo from '../assets/logo.svg';
 import styles from './AuthForm.module.css';
@@ -44,6 +45,8 @@ type AuthFormProps = {
 };
 
 export function AuthForm({ mode, email, name, totp, recoveryCode, error, notice, pending, action, onToggleMode, onRecover }: AuthFormProps) {
+  // React resets the form after each attempt, back to defaultChecked.
+  const [rememberMe, setRememberMe] = useState(false);
   const asksEmail = mode === 'login' || mode === 'register' || mode === 'invite' || mode === 'reset' || mode === 'recover';
   const asksPassword = mode === 'login' || mode === 'register' || mode === 'reset' || mode === 'unlock' || mode === 'recover';
   const choosesPassword = mode === 'register' || mode === 'reset' || mode === 'recover';
@@ -63,7 +66,7 @@ export function AuthForm({ mode, email, name, totp, recoveryCode, error, notice,
           <Input name="password" type="password" required minLength={choosesPassword ? 8 : undefined}
             autoComplete={choosesPassword ? 'new-password' : 'current-password'} />
         </label>}
-        {(mode === 'login' || mode === 'register') && <label className={styles.remember}><input name="rememberMe" type="checkbox" />Remember me</label>}
+        {(mode === 'login' || mode === 'register' || mode === 'unlock') && <label className={styles.remember}><input name="rememberMe" type="checkbox" defaultChecked={rememberMe} onChange={e => setRememberMe(e.target.checked)} />Remember me</label>}
         {mode === 'reset' && <Note>A new password set here can’t open your old messages. Have your recovery code? Use it instead to keep them.</Note>}
         {mode === 'setup' && totp && <>
           <Note>Scan this with an authenticator app, or add the key by hand, then enter the 6-digit code it shows.</Note>
