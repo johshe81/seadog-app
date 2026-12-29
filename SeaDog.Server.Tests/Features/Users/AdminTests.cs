@@ -1,6 +1,7 @@
 using System.Reflection;
 using Marten;
 using Microsoft.AspNetCore.Authorization;
+using SeaDog.Server.Common;
 using SeaDog.Server.Features.Statistics;
 using SeaDog.Server.Features.Users;
 
@@ -54,6 +55,18 @@ public class ManageUserTests
         Assert.Equal(204, result.Status());
         session.Received().Delete(ann);
         Assert.Equal(new UserDeleted(ann.Id), Assert.Single(messages));
+    }
+
+    [Fact]
+    public void Deleting_also_deletes_the_users_photos()
+    {
+        Guid avatar = Guid.NewGuid(), photo = Guid.NewGuid();
+        ann.Apply(new AvatarSet(avatar));
+        ann.Apply(new FriendAvatarSet(admin.Id, photo));
+
+        var (_, messages) = DeleteUser.Handle(ann, Fakes.Principal(admin.Id), session);
+
+        Assert.Equal([new StoredFileUnused(SetAvatar.Key(ann.Id, avatar)), new StoredFileUnused(SetFriendAvatar.Key(ann.Id, photo))], messages.OfType<StoredFileUnused>());
     }
 
     [Fact]

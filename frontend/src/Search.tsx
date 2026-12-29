@@ -59,7 +59,7 @@ export function SearchPane({ q, me, pending, chatError, recentIds = [], onStartC
   const remove = (p: Person) => confirm(`Delete ${displayName(p)}? This can't be undone.`) && run(() => api(`/api/users/${p.id}`, {}, 'DELETE'));
   const resetPassword = (p: Person) => confirm(`Reset the password for ${displayName(p)}? You'll get a one-time link to send them.`) && run(async () => {
     const { token } = await api<{ token: string }>(`/api/users/${p.id}/reset-password`, {});
-    prompt(`Send ${displayName(p)} this link to choose a new password. It works once.`, appLink(`/reset-password/${token}`));
+    prompt(`Send ${displayName(p)} this link to choose a new password. It works once, within 24 hours.`, appLink(`/reset-password/${token}`));
   });
   const resetTwoFactor = (p: Person) => confirm(`Reset two-factor authentication for ${displayName(p)}? They'll set it up again at their next login.`)
     && run(() => api(`/api/users/${p.id}/reset-2fa`, {}));

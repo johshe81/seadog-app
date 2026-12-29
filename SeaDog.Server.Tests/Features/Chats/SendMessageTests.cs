@@ -32,6 +32,17 @@ public class SendMessageTests
     }
 
     [Fact]
+    public void Limits_the_length_of_the_text()
+    {
+        var chat = Fakes.Chat(me, friend);
+        Assert.Single(Send(chat, new(new string('x', Chat.MaxEncryptedTextLength), 0)).Appended);
+
+        var (result, appended, _) = Send(chat, new(new string('x', Chat.MaxEncryptedTextLength + 1), 0));
+        Assert.Equal((400, "Message is too long."), (result.Status(), result.Detail()));
+        Assert.Empty(appended);
+    }
+
+    [Fact]
     public void Pushes_to_no_one_in_a_chat_with_yourself()
     {
         var (result, _, outgoing) = Send(Fakes.Chat(me), new("ciphertext", 0));

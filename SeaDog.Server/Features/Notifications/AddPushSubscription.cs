@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using SeaDog.Server.Common;
+using SeaDog.Server.Features.Users;
 using Microsoft.AspNetCore.Authorization;
 
 namespace SeaDog.Server.Features.Notifications;
@@ -20,7 +21,7 @@ public static class AddPushSubscription
             return Results.Problem("Unsupported push endpoint.", statusCode: 400);
         if (string.IsNullOrEmpty(cmd.P256dh) || string.IsNullOrEmpty(cmd.Auth)) return Results.Problem("Missing keys.", statusCode: 400);
 
-        session.Store(new PushDevice { Id = cmd.Endpoint, UserId = principal.UserId(), P256dh = cmd.P256dh, Auth = cmd.Auth });
+        session.Store(new PushDevice { Id = cmd.Endpoint, UserId = principal.UserId(), P256dh = cmd.P256dh, Auth = cmd.Auth, Stamp = principal.FindFirstValue(Login.StampClaim) });
         return Results.NoContent();
     }
 }

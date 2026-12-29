@@ -9,6 +9,10 @@ public static class ListEvents
 {
     public static readonly TimeSpan MaxRange = TimeSpan.FromDays(62);
 
+    // A series whose occurrences overlap can have any number of them in the range, on every guest's calendar.
+    // The latest are kept, so the ones starting in the range are never the ones left out.
+    public const int MaxPerEvent = 200;
+
     [Authorize]
     [WolverineGet("/api/events")]
     public static async Task<IResult> Handle(DateTimeOffset from, DateTimeOffset to, ClaimsPrincipal principal, IQuerySession session)
@@ -26,6 +30,6 @@ public static class ListEvents
 
     /// <summary>One view per occurrence overlapping the range, soonest first.</summary>
     public static IEnumerable<EventView> Expand(IEnumerable<CalendarEvent> events, IReadOnlyDictionary<Guid, User> people, Guid viewer, DateTimeOffset from, DateTimeOffset to) =>
-        events.SelectMany(e => e.Occurrences().TakeWhile(o => o.StartsAt < to).Where(o => o.EndsAt > from).Select(o => EventView.Of(e, people, viewer, o)))
+        events.SelectMany(e => e.Occurrences().TakeWhile(o => o.StartsAt < to).Where(o => o.EndsAt > from).TakeLast(MaxPerEvent).Select(o => EventView.Of(e, people, viewer, o)))
             .OrderBy(v => v.StartsAt);
 }

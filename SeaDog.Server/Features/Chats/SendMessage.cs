@@ -20,6 +20,7 @@ public static class SendMessage
         var senderId = principal.UserId();
         if (!chat.Aggregate!.Participants.Contains(senderId)) return (Results.Problem("Not a participant.", statusCode: 403), []);
         if (string.IsNullOrWhiteSpace(cmd.Text)) return (Results.Problem("Message is empty.", statusCode: 400), []);
+        if (cmd.Text.Length > Chat.MaxEncryptedTextLength) return (Results.Problem("Message is too long.", statusCode: 400), []);
         if (!LinkPreview.IsValid(cmd.Preview)) return (Results.Problem("Link preview title is too long.", statusCode: 400), []);
         if (cmd.Epoch != chat.Aggregate.Epoch) return (Results.Problem(Chat.Changed, statusCode: 409), []);
 

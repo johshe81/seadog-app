@@ -21,6 +21,7 @@ public static class EditMessage
         if (message is null || message.SenderId != me) return (Results.Problem("Message not found.", statusCode: 404), []);
         if (message.Attachment is not null || message.Gif is not null || message.Text == "") return (Results.Problem("Only text messages can be edited.", statusCode: 400), []);
         if (string.IsNullOrWhiteSpace(cmd.Text)) return (Results.Problem("Message is empty.", statusCode: 400), []);
+        if (cmd.Text.Length > Chat.MaxEncryptedTextLength) return (Results.Problem("Message is too long.", statusCode: 400), []);
         if (!LinkPreview.IsValid(cmd.Preview)) return (Results.Problem("Link preview title is too long.", statusCode: 400), []);
         var now = DateTimeOffset.UtcNow;
         if (now - message.SentAt > Window) return (Results.Problem("Messages can only be edited within 3 minutes of sending.", statusCode: 400), []);

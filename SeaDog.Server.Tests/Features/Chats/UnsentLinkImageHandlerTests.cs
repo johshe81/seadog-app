@@ -25,6 +25,15 @@ public class UnsentLinkImageHandlerTests
     }
 
     [Fact]
+    public async Task Keeps_a_file_sent_as_an_attachment()
+    {
+        var chat = Fakes.Chat(me, friend);
+        chat.Apply(new MessageSent(me, "", DateTimeOffset.UtcNow, 0, new Attachment(image, "image/png")));
+
+        Assert.Empty(await Check(chat, chat.Id));
+    }
+
+    [Fact]
     public async Task Deletes_an_image_no_message_shows()
     {
         var chat = Fakes.Chat(me, friend).Send(me, "no preview");

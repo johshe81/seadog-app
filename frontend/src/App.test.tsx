@@ -36,12 +36,13 @@ vi.mock('./e2e', () => ({
 vi.setConfig({ testTimeout: 20_000 });
 
 vi.mock('./chatHub', () => ({ connectChatHub: () => () => {}, onChatChanged: () => () => {}, onTyping: () => () => {} }));
+const push = vi.hoisted(() => ({ permission: 'unsupported', sync: vi.fn(async () => {}) }));
 vi.mock('./notifications', () => ({
-  pushPermission: () => 'unsupported',
+  pushPermission: () => push.permission,
   requestPushPermission: async () => 'unsupported',
   onPermissionChange: () => () => {},
   onPushNavigate: () => () => {},
-  syncPush: async () => {},
+  syncPush: push.sync,
   stopPush: async () => {},
 }));
 const compress = vi.hoisted(() => vi.fn(async (f: File) => f));
@@ -69,6 +70,8 @@ afterEach(() => {
   vi.restoreAllMocks();
   mobile = true;
   device.key = 'key';
+  push.permission = 'unsupported';
+  push.sync.mockClear();
   device.save.mockClear();
   device.forget.mockClear();
 });
@@ -215,9 +218,9 @@ it('asks for the authenticator code after the password, and can go back', async 
   const logIn = async () => {
     fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'me@sea.dog' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password1' } });
-    fireEvent.click(screen.getByLabelText('Remember me'));
     fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
   };
+  fireEvent.click(await screen.findByLabelText('Remember me'));
   await logIn();
   fireEvent.click(await screen.findByRole('button', { name: 'Back to log in' }));
   await logIn();
@@ -364,7 +367,7 @@ it('goes back from the recovery code step to the recover form', async () => {
   expect(await screen.findByRole('heading', { name: 'Use your recovery code' })).toBeTruthy();
 });
 
-it('asks for the password on a device without the key, and logs out from there', async () => {
+it.each([true, false])('asks for the password on a device without the key, and keeps the key only if asked to (%s)', async remember => {
   device.key = undefined;
   loggedIn();
   render(<App />);
@@ -374,12 +377,14 @@ it('asks for the password on a device without the key, and logs out from there',
     fireEvent.click(screen.getByRole('button', { name: 'Unlock' }));
   };
   expect(await screen.findByRole('heading', { name: 'Unlock your messages' })).toBeTruthy();
+  if (remember) fireEvent.click(screen.getByLabelText('Remember me'));
   await unlockWith('nope');
   expect(await screen.findByText('Wrong password.')).toBeTruthy();
+  expect(screen.getByLabelText<HTMLInputElement>('Remember me').checked).toBe(remember);
   await unlockWith('password1');
 
   await waitFor(() => expect(chatLinks()).toHaveLength(2));
-  expect(device.save).toHaveBeenCalledWith('me', 'key');
+  expect(device.save.mock.calls).toEqual(remember ? [['me', 'key']] : []);
 });
 
 it('forgets the device key on logout', async () => {
@@ -576,8 +581,41 @@ it('changes your own password from settings, rewrapping the private key', async 
   expect(screen.queryByText('Current password is wrong.')).toBeNull();
   // A wrong current password can't unwrap the key, so it never reaches the server.
   expect(calls.filter(c => c.method === 'POST').map(c => c.body)).toEqual([
-    { currentPassword: 'auth(password1)', newPassword: 'auth(new password)', wrappedKey: 'wrap(new password):key' },
+    { currentPassword: 'auth(password1)', newPassword: 'auth(new password)', wrappedKey: 'wrap(new password):key', stopPushes: true },
   ]);
+});
+
+it('registers this device for pushes again after a password change', async () => {
+  push.permission = 'granted';
+  history.replaceState(null, '', '/settings');
+  fakeServer({ 'GET /api/version': { version: 'dev' }, 'GET /api/users/me': me, 'GET /api/chats': [], 'POST /api/users/me/password': undefined });
+  render(<App />);
+
+  fireEvent.change(await screen.findByLabelText('Current password'), { target: { value: 'password1' } });
+  await waitFor(() => expect(push.sync).toHaveBeenCalledTimes(1));
+  fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'new password' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+
+  expect(await screen.findByText('Password changed.')).toBeTruthy();
+  expect(push.sync).toHaveBeenCalledTimes(2);
+});
+
+it.each([1, 2])('retries registering for pushes after a password change, and says so if that fails too (%i failures)', async failures => {
+  push.permission = 'granted';
+  history.replaceState(null, '', '/settings');
+  fakeServer({ 'GET /api/version': { version: 'dev' }, 'GET /api/users/me': me, 'GET /api/chats': [], 'POST /api/users/me/password': undefined });
+  render(<App />);
+
+  fireEvent.change(await screen.findByLabelText('Current password'), { target: { value: 'password1' } });
+  await waitFor(() => expect(push.sync).toHaveBeenCalledTimes(1));
+  for (let i = 0; i < failures; i++) push.sync.mockRejectedValueOnce(new Error('offline'));
+  fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'new password' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+
+  await waitFor(() => expect(push.sync).toHaveBeenCalledTimes(3));
+  await act(async () => {});
+  expect(screen.getByText('Password changed.')).toBeTruthy();
+  expect(!!screen.queryByText(/Notifications are off on this device/)).toBe(failures === 2);
 });
 
 it('gets a new recovery code from settings and shows it', async () => {

@@ -5,16 +5,17 @@ using Marten;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using SeaDog.Server.Features.Notifications;
+using SeaDog.Server.Features.Users;
 
 namespace SeaDog.Server.Tests.Features.Notifications;
 
 public class AddPushSubscriptionTests
 {
     readonly IDocumentSession session = Fakes.Session();
-    readonly Guid me = Guid.NewGuid();
+    readonly User me = Fakes.User();
 
     IResult Add(string endpoint, string p256dh = "key", string auth = "auth") =>
-        AddPushSubscription.Handle(new(endpoint, p256dh, auth), Fakes.Principal(me), session);
+        AddPushSubscription.Handle(new(endpoint, p256dh, auth), Fakes.SignedIn(me), session);
 
     [Theory]
     [InlineData("https://fcm.googleapis.com/fcm/send/abc")]
@@ -26,7 +27,7 @@ public class AddPushSubscriptionTests
         Assert.Equal(204, Add(endpoint).Status());
 
         var device = Assert.Single((PushDevice[])Fakes.CallArgs(session, "Store")[0]!);
-        Assert.Equal((endpoint, me, "key", "auth", false), (device.Id, device.UserId, device.P256dh, device.Auth, device.Fcm));
+        Assert.Equal((endpoint, me.Id, "key", "auth", false, Login.Stamp(me.PasswordHash)), (device.Id, device.UserId, device.P256dh, device.Auth, device.Fcm, device.Stamp));
     }
 
     [Theory]
@@ -56,12 +57,12 @@ public class AddFcmTokenTests
     [Fact]
     public void Stores_the_token_as_an_fcm_device()
     {
-        var me = Guid.NewGuid();
+        var me = Fakes.User();
 
-        Assert.Equal(204, AddFcmToken.Handle(new("token"), Fakes.Principal(me), session).Status());
+        Assert.Equal(204, AddFcmToken.Handle(new("token"), Fakes.SignedIn(me), session).Status());
 
         var device = Assert.Single((PushDevice[])Fakes.CallArgs(session, "Store")[0]!);
-        Assert.Equal(("token", me, true), (device.Id, device.UserId, device.Fcm));
+        Assert.Equal(("token", me.Id, true, Login.Stamp(me.PasswordHash)), (device.Id, device.UserId, device.Fcm, device.Stamp));
     }
 
     [Theory]
@@ -111,7 +112,7 @@ public class SecurityAlertHandlerTests
     [Fact]
     public void Tells_the_owner_what_changed_and_links_to_settings()
     {
-        var push = SecurityAlertHandler.Notification(new SeaDog.Server.Features.Users.SecurityAlert(Guid.NewGuid(), "Your recovery code was changed"));
+        var push = SecurityAlertHandler.Notification(new SecurityAlert(Guid.NewGuid(), "Your recovery code was changed"));
 
         Assert.Equal("Your recovery code was changed", push.Title);
         Assert.Contains("If this wasn", push.Body);

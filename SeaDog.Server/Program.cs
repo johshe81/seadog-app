@@ -99,6 +99,8 @@ builder.Host.UseWolverine(opts =>
     opts.LocalQueueFor<EventReminderDue>().UseDurableInbox();
     opts.LocalQueueFor<LinkImageCheckDue>().UseDurableInbox();
     opts.LocalQueueFor<StoredFileUnused>().UseDurableInbox();
+    opts.LocalQueueFor<SecurityAlert>().UseDurableInbox();
+    opts.LocalQueueFor<SignedOutEverywhere>().UseDurableInbox();
     // Typed HttpClients are built by a factory lambda, which Wolverine codegen can't inline.
     opts.CodeGeneration.AlwaysUseServiceLocationFor<PushServiceClient>();
 });
@@ -163,6 +165,13 @@ if (app.Environment.IsDevelopment())
 else
 {
     app.UseHsts();
+    // Limits what a script injected into the web app could load or send. Images also come from Klipy's CDN (Gif.MediaHosts).
+    app.Use((context, next) =>
+    {
+        context.Response.Headers.ContentSecurityPolicy = "default-src 'self'; img-src 'self' blob: data: https://static.klipy.com https://static1.klipy.com https://static2.klipy.com; "
+            + "media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+        return next(context);
+    });
 }
 
 app.UseAuthentication();

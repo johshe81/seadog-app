@@ -107,7 +107,8 @@ public class RecoveryTests
         Assert.Equal(("pk", "new-wrapped", "new-recovery-wrapped"), (ann.PublicKey, ann.WrappedKey, ann.RecoveryWrappedKey));
         Assert.True(Keys.RecoveryMatches("new-recovery-auth", ann.RecoveryHash));
         Assert.False(Keys.RecoveryMatches("recovery-auth", ann.RecoveryHash));
-        Assert.Equal(new SecurityAlert(ann.Id, "Your password was reset with your recovery code"), Assert.Single(messages));
+        Assert.Equal(new SecurityAlert(ann.Id, "Your password was reset with your recovery code"), messages[0]);
+        Assert.Equal(new SignedOutEverywhere(ann.Id), Assert.IsType<Wolverine.DeliveryMessage<SignedOutEverywhere>>(messages[1]).Message);
     }
 
     [Fact]

@@ -21,7 +21,8 @@ public record TotpEnabled(string Secret);
 public record TotpReset;
 // The 30-second step of the last accepted authenticator code; that code and older ones are refused from then on.
 public record TotpCodeUsed(long Step);
-public record PasswordResetIssued(string Token);
+// Token is stored hashed (Keys.HashRecovery). Links from before they expired have no ExpiresAt and no longer work.
+public record PasswordResetIssued(string Token, DateTimeOffset? ExpiresAt = null);
 // WrappedKey is the user's private key encrypted with a key derived from the new password (see Keys).
 public record PasswordChanged(string PasswordHash, string WrappedKey);
 public record KeysSet(string PublicKey, string WrappedKey, string RecoveryWrappedKey, string RecoveryHash);
@@ -35,6 +36,12 @@ public record FriendAvatarCleared(Guid FriendId);
 
 // Message, not an event: pushed to the user's devices when something that could lock them out changes.
 public record SecurityAlert(Guid UserId, string Text);
+// Message, not an event: a password change ended the user's sessions, so devices signed in before it must register for pushes again.
+public record SignedOutEverywhere(Guid UserId)
+{
+    /// <summary>How long after a reset it's sent, so those devices still get the SecurityAlert.</summary>
+    public static readonly TimeSpan AfterAlert = TimeSpan.FromMinutes(1);
+}
 
 public static class Roles
 {
@@ -55,6 +62,7 @@ public class User
     public string? TotpSecret { get; set; }
     public long? TotpLastStep { get; set; }
     public string? PasswordResetToken { get; set; }
+    public DateTimeOffset? PasswordResetExpiresAt { get; set; }
     public bool TwoFactorOff { get; set; }
     public Guid? AvatarId { get; set; }
     public Dictionary<Guid, Guid> FriendAvatars { get; set; } = [];
@@ -76,8 +84,8 @@ public class User
     public void Apply(TotpCodeUsed e) => TotpLastStep = e.Step;
     public void Apply(TwoFactorTurnedOff _) => (TwoFactorOff, TotpSecret, TotpLastStep) = (true, null, null);
     public void Apply(TwoFactorTurnedOn _) => TwoFactorOff = false;
-    public void Apply(PasswordResetIssued e) => PasswordResetToken = e.Token;
-    public void Apply(PasswordChanged e) => (PasswordHash, WrappedKey, PasswordResetToken) = (e.PasswordHash, e.WrappedKey, null);
+    public void Apply(PasswordResetIssued e) => (PasswordResetToken, PasswordResetExpiresAt) = (e.Token, e.ExpiresAt);
+    public void Apply(PasswordChanged e) => (PasswordHash, WrappedKey, PasswordResetToken, PasswordResetExpiresAt) = (e.PasswordHash, e.WrappedKey, null, null);
     public void Apply(KeysSet e) => (PublicKey, WrappedKey, RecoveryWrappedKey, RecoveryHash) = (e.PublicKey, e.WrappedKey, e.RecoveryWrappedKey, e.RecoveryHash);
     public void Apply(RecoveryCodeChanged e) => (RecoveryWrappedKey, RecoveryHash) = (e.RecoveryWrappedKey, e.RecoveryHash);
 
@@ -145,8 +153,8 @@ public record Keys(string PublicKey, string WrappedKey, string RecoveryWrappedKe
     public static RecoveryCodeChanged? NewRecoveryCode(string? recoveryWrappedKey, string? recoveryAuth) =>
         IsValid(recoveryWrappedKey) && IsValid(recoveryAuth) ? new(recoveryWrappedKey!, HashRecovery(recoveryAuth!)) : null;
 
-    // RecoveryAuth is 256 random-looking bits, so a plain hash is as strong as PBKDF2 here and keeps the unauthenticated
-    // recovery endpoints cheap.
+    // RecoveryAuth is 256 random-looking bits (and a reset link's token 192 random ones), so a plain hash is as strong as
+    // PBKDF2 here and keeps the unauthenticated recovery endpoints cheap.
     public static string HashRecovery(string recoveryAuth) => Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(recoveryAuth)));
 
     public static bool RecoveryMatches(string? recoveryAuth, string? hash) =>
