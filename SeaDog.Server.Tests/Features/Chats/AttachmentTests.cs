@@ -275,42 +275,84 @@ public class GetAttachmentTests
 
 public class DeleteAttachmentTests
 {
-    readonly IAmazonS3 s3 = Substitute.For<IAmazonS3>();
     readonly Guid me = Guid.NewGuid(), friend = Guid.NewGuid();
     readonly Attachment attachment = new(Guid.NewGuid(), "image/png");
 
-    async Task<(IResult Result, List<object> Appended, List<object> Outgoing)> Delete(Guid sender, Guid attachmentId)
+    (IResult Result, List<object> Appended, List<object> Outgoing) Delete(Guid sender, Guid attachmentId, Action<Chat>? arrange = null)
     {
         var chat = Fakes.Chat(me, friend);
         chat.Apply(new MessageSent(sender, "", DateTimeOffset.UtcNow, 0, attachment));
+        arrange?.Invoke(chat);
         var (stream, appended) = Fakes.Stream(chat, chat.Id);
-        var (result, outgoing) = await DeleteAttachment.Handle(attachmentId, stream, Fakes.Principal(me), s3, new Storage { Bucket = "bucket" }, default);
+        var (result, outgoing) = DeleteAttachment.Handle(attachmentId, stream, Fakes.Principal(me));
         return (result, appended, outgoing);
     }
 
     [Fact]
-    public async Task Deletes_own_file_from_storage_and_the_chat()
+    public void Appends_the_delete_and_schedules_storage_cleanup()
     {
-        var (result, appended, outgoing) = await Delete(me, attachment.Id);
+        var (result, appended, outgoing) = Delete(me, attachment.Id);
 
         Assert.Equal(204, result.Status());
         Assert.Equal(new AttachmentDeleted(attachment.Id), Assert.Single(appended));
-        var chatId = Assert.Single(outgoing.OfType<ChatChanged>()).ChatId;
-        await s3.Received().DeleteObjectAsync("bucket", Attachment.Key(chatId, attachment.Id), Arg.Any<CancellationToken>());
+        var changed = Assert.Single(outgoing.OfType<ChatChanged>());
+        Assert.Equal(new StoredFileUnused(Attachment.Key(changed.ChatId, attachment.Id)), Assert.Single(outgoing.OfType<StoredFileUnused>()));
     }
 
     [Fact]
-    public async Task Only_the_sender_can_delete()
+    public void Only_the_sender_can_delete()
     {
-        var (result, appended, _) = await Delete(friend, attachment.Id);
+        var (result, appended, outgoing) = Delete(friend, attachment.Id);
 
         Assert.Equal(403, result.Status());
         Assert.Empty(appended);
-        Assert.Empty(s3.ReceivedCalls());
+        Assert.Empty(outgoing);
     }
 
     [Fact]
-    public async Task Unknown_attachment_is_not_found() => Assert.Equal(404, (await Delete(me, Guid.NewGuid())).Result.Status());
+    public void Unknown_attachment_is_not_found()
+    {
+        var (result, appended, outgoing) = Delete(me, Guid.NewGuid());
+
+        Assert.Equal(404, result.Status());
+        Assert.Empty(appended);
+        Assert.Empty(outgoing);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Keeps_the_object_when_another_message_references_it(bool previewReference)
+    {
+        var (result, appended, outgoing) = Delete(me, attachment.Id, chat => chat.Apply(previewReference
+            ? new MessageSent(me, "link", DateTimeOffset.UtcNow, 0, Preview: new LinkPreview("preview", attachment.Id))
+            : new MessageSent(me, "", DateTimeOffset.UtcNow, 0, new Attachment(attachment.Id, "image/png"))));
+
+        Assert.Equal(204, result.Status());
+        Assert.Equal(new AttachmentDeleted(attachment.Id), Assert.Single(appended));
+        Assert.Single(outgoing.OfType<ChatChanged>());
+        Assert.Empty(outgoing.OfType<StoredFileUnused>());
+    }
+
+    [Fact]
+    public void Editing_away_the_last_shared_reference_schedules_cleanup()
+    {
+        var chat = Fakes.Chat(me, friend);
+        chat.Apply(new MessageSent(me, "", DateTimeOffset.UtcNow, 0, attachment));
+        chat.Apply(new MessageSent(me, "link", DateTimeOffset.UtcNow, 0, Preview: new LinkPreview("preview", attachment.Id)));
+        var (stream, appended) = Fakes.Stream(chat, chat.Id);
+
+        var (_, outgoing) = DeleteAttachment.Handle(attachment.Id, stream, Fakes.Principal(me));
+        Assert.Empty(outgoing.OfType<StoredFileUnused>());
+        chat.Apply(Assert.IsType<AttachmentDeleted>(Assert.Single(appended)));
+
+        var (editStream, editAppended) = Fakes.Stream(chat, chat.Id);
+        var (result, editOutgoing) = EditMessage.Handle(1, new EditMessage.Command("no link"), editStream, Fakes.Principal(me));
+
+        Assert.Equal(204, result.Status());
+        Assert.IsType<MessageEdited>(Assert.Single(editAppended));
+        Assert.Equal(new StoredFileUnused(Attachment.Key(chat.Id, attachment.Id)), Assert.Single(editOutgoing.OfType<StoredFileUnused>()));
+    }
 }
 
 public class UploadLinkImageTests

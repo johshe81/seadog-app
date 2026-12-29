@@ -199,12 +199,12 @@ describe('chat key formats', () => {
 
 describe('device keys', () => {
   it('are simply not kept without IndexedDB', async () => {
-    const { privateKey } = await newAccountKeys(await aesKey());
-    await saveDeviceKey('ann', privateKey);
-    expect(await loadDeviceKey('ann')).toBeUndefined();
+    const { keys, privateKey } = await newAccountKeys(await aesKey());
+    await saveDeviceKey('ann', privateKey, keys.publicKey);
+    expect(await loadDeviceKey('ann', keys.publicKey)).toBeUndefined();
   });
 
-  it('ignore one kept before ML-KEM, so the password unlocks the account again', async () => {
+  it('bind records to their public key and validate and upgrade legacy raw keys', async () => {
     const stored = new Map<string, unknown>();
     const request = (result: () => unknown) => {
       const r: { result?: unknown; onsuccess?: () => void } = {};
@@ -213,13 +213,19 @@ describe('device keys', () => {
     };
     const store = { get: (k: string) => request(() => stored.get(k)), put: (v: unknown, k: string) => request(() => stored.set(k, v)) };
     vi.stubGlobal('indexedDB', { open: () => request(() => ({ transaction: () => ({ objectStore: () => store }) })) });
-    const { privateKey } = await newAccountKeys(await aesKey());
+    const { keys, privateKey } = await newAccountKeys(await aesKey());
+    const other = await newAccountKeys(await aesKey());
 
-    await saveDeviceKey('ann', privateKey);
+    await saveDeviceKey('ann', privateKey, keys.publicKey);
     stored.set('old', privateKey.ecdh);
+    stored.set('legacy', privateKey);
 
-    expect(await loadDeviceKey('ann')).toBe(privateKey);
-    expect(await loadDeviceKey('old')).toBeUndefined();
+    expect(await loadDeviceKey('ann', keys.publicKey)).toBe(privateKey);
+    expect(await loadDeviceKey('ann', other.keys.publicKey)).toBeUndefined();
+    expect(await loadDeviceKey('old', keys.publicKey)).toBeUndefined();
+    expect(await loadDeviceKey('legacy', other.keys.publicKey)).toBeUndefined();
+    expect(await loadDeviceKey('legacy', keys.publicKey)).toBe(privateKey);
+    expect(stored.get('legacy')).toMatchObject({ key: privateKey, publicKey: keys.publicKey });
     vi.unstubAllGlobals();
   });
 });
