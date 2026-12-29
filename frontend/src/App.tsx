@@ -32,8 +32,8 @@ import { getTheme, setTheme, type Theme } from './theme';
 import { canBlockScreenCapture, getScreenCaptureAllowed, setScreenCaptureAllowed } from './screenCapture';
 import { fullVersion, isNewerThanThisBuild, requiresNewApp, useServerVersion } from './version';
 
-/** Whose private key this tab has unlocked; null when the session's user still has to enter their password. */
-type Unlocked = { userId: string; key: PrivateKey } | null;
+/** Whose private key this tab has unlocked, and which account public key validated it. */
+type Unlocked = { userId: string; publicKey: string; key: PrivateKey } | null;
 
 /** What a successful login hands over to unlock the private key; `recoveryCode` is set when registering made one. */
 type Login = { password: string; rememberMe: boolean; recoveryCode?: string };
@@ -42,17 +42,24 @@ function App() {
   const [me, setMe] = useState<Me | null>();
   const [unlocked, setUnlocked] = useState<Unlocked>(null);
   const [recoveryCode, setRecoveryCode] = useState('');
+  const accountGeneration = useRef(0);
+  const activeUnlocks = useRef(0);
 
   const loadMe = useCallback(async (onError: (e: unknown) => void = () => setMe(null)) => {
+    if (activeUnlocks.current > 0) return;
+    const generation = ++accountGeneration.current;
     let next: Me;
     try {
       next = await api<Me>('/api/users/me');
     } catch (e) {
-      onError(e);
+      if (generation === accountGeneration.current) onError(e);
       return;
     }
-    const stored = await loadDeviceKey(next.id);
-    setUnlocked(u => u?.userId === next.id ? u : stored ? { userId: next.id, key: stored } : null);
+    const publicKey = next.publicKey;
+    const stored = publicKey ? await loadDeviceKey(next.id, publicKey).catch(() => undefined) : undefined;
+    if (generation !== accountGeneration.current) return;
+    setUnlocked(current => current?.userId === next.id && current.publicKey === publicKey ? current
+      : stored && publicKey ? { userId: next.id, publicKey, key: stored } : null);
     setMe(next);
   }, []);
   useEffect(() => { loadMe(); }, [loadMe]);
@@ -60,30 +67,45 @@ function App() {
   // Tabs share one session cookie, so a login, logout or block elsewhere changes who this tab is; recheck when it comes back into view.
   useEffect(() => {
     const recheck = () => {
-      if (document.visibilityState === 'visible') loadMe(e => { if (e instanceof ApiError && e.status === 401) setMe(null); });
+      if (document.visibilityState === 'visible') loadMe(e => {
+        setMe(current => current === undefined || (e instanceof ApiError && e.status === 401) ? null : current);
+      });
     };
     document.addEventListener('visibilitychange', recheck);
     return () => document.removeEventListener('visibilitychange', recheck);
   }, [loadMe]);
 
   const unlockWith = async ({ password, rememberMe, recoveryCode }: Login) => {
-    const account = await api<Me>('/api/users/me');
-    const { key } = await unlock(account, password);
-    if (rememberMe) await saveDeviceKey(account.id, key);
-    setRecoveryCode(recoveryCode ?? '');
-    setUnlocked({ userId: account.id, key });
-    // unlock checked that this public key belongs to the private key, so it's safe to pin even after a reset.
-    trustKey(account.id, account);
-    setMe(account);
+    activeUnlocks.current++;
+    const generation = ++accountGeneration.current;
+    try {
+      const account = await api<Me>('/api/users/me');
+      if (generation !== accountGeneration.current) return;
+      const { key, publicKey } = await unlock(account, password);
+      if (generation !== accountGeneration.current) return;
+      if (rememberMe) await saveDeviceKey(account.id, key, publicKey);
+      if (generation !== accountGeneration.current) return;
+      setRecoveryCode(recoveryCode ?? '');
+      setUnlocked({ userId: account.id, publicKey, key });
+      // unlock checked that this public key belongs to the private key, so it's safe to pin even after a reset.
+      trustKey(account.id, account);
+      setMe(account);
+    } catch (e) {
+      if (generation === accountGeneration.current) throw e;
+    } finally {
+      activeUnlocks.current--;
+    }
   };
 
   const logout = async () => {
+    ++accountGeneration.current;
     if (me) await forgetDeviceKey(me.id);
     await stopPush().catch(() => {});
     await api('/api/users/logout', {}).catch(() => {});
+    ++accountGeneration.current;
     closePlayer();
     // Home must unmount first, or landing on '/' redirects back into the latest chat.
-    flushSync(() => setMe(null));
+    flushSync(() => { setMe(null); setUnlocked(null); });
     navigate('/');
   };
 

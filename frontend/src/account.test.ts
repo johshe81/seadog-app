@@ -60,9 +60,10 @@ describe('unlock', () => {
     const { me } = await account();
     const calls = fakeServer({});
 
-    const { key } = await unlock(me, 'correct horse');
+    const { key, publicKey } = await unlock(me, 'correct horse');
 
     expect(key.ecdh.type).toBe('private');
+    expect(publicKey).toBe(me.publicKey);
     expect(calls).toHaveLength(0);
   });
 

@@ -236,10 +236,17 @@ function keyStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => I
   });
 }
 
-// Keeps the unlocked private key on this device, so reopening the app doesn't ask for the password. Without IndexedDB
-// (private windows, tests) it just isn't kept.
-export const saveDeviceKey = (userId: string, key: PrivateKey) => keyStore('readwrite', s => s.put(key, userId)).catch(() => {});
-// A bare CryptoKey was kept before ML-KEM; it's ignored, so the password unlocks the account once more.
-export const loadDeviceKey = (userId: string) =>
-  keyStore<PrivateKey | CryptoKey | undefined>('readonly', s => s.get(userId)).then(k => k && 'mlKem' in k ? k : undefined, () => undefined);
+type DeviceKeyRecord = { key: PrivateKey; publicKey: string };
+
+// Binding the key to its validated public key keeps a reset account from unlocking with the old key. Legacy raw keys are
+// validated and upgraded on read; a bare CryptoKey from before ML-KEM is ignored. Without IndexedDB, keys just aren't kept.
+export const saveDeviceKey = (userId: string, key: PrivateKey, publicKey: string) =>
+  keyStore('readwrite', s => s.put({ key, publicKey } satisfies DeviceKeyRecord, userId)).catch(() => {});
+export async function loadDeviceKey(userId: string, publicKey: string): Promise<PrivateKey | undefined> {
+  const stored = await keyStore<PrivateKey | CryptoKey | DeviceKeyRecord | undefined>('readonly', s => s.get(userId)).catch(() => undefined);
+  if (stored && 'key' in stored) return stored.publicKey === publicKey ? stored.key : undefined;
+  if (!stored || !('mlKem' in stored) || !await ownsPublicKey(stored, publicKey).catch(() => false)) return undefined;
+  await saveDeviceKey(userId, stored, publicKey);
+  return stored;
+}
 export const forgetDeviceKey = (userId: string) => keyStore('readwrite', s => s.delete(userId)).catch(() => {});

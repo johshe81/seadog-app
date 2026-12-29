@@ -20,7 +20,7 @@ vi.mock('./e2e', () => ({
   recoveryKeys: async (code: string) => ({ recoveryAuth: `auth(${code})`, recoveryKey: 'rec' }),
   newRecoveryCode: () => 'NEW-CODE',
   ownsPublicKey: async () => true,
-  loadDeviceKey: async () => device.key,
+  loadDeviceKey: async (_: string, publicKey: string) => publicKey === 'pk-me' ? device.key : undefined,
   saveDeviceKey: device.save,
   forgetDeviceKey: device.forget,
   openChatKey: async () => 'chat-key',
@@ -246,7 +246,7 @@ it('asks for the authenticator code after the password, and can go back', async 
 
   expect(await screen.findByText('Pick a chat or start one with a friend.')).toBeTruthy();
   expect(calls.filter(c => c.method === 'POST').pop()?.body).toEqual({ email: 'me@sea.dog', password: 'auth(password1)', rememberMe: true, code: '123456' });
-  expect(device.save).toHaveBeenCalledWith('me', 'key');
+  expect(device.save).toHaveBeenCalledWith('me', 'key', 'pk-me');
 });
 
 it('shows a new recovery code before requiring an app update', async () => {
@@ -404,7 +404,7 @@ it.each([true, false])('asks for the password on a device without the key, and k
   await unlockWith('password1');
 
   await waitFor(() => expect(chatLinks()).toHaveLength(2));
-  expect(device.save.mock.calls).toEqual(remember ? [['me', 'key']] : []);
+  expect(device.save.mock.calls).toEqual(remember ? [['me', 'key', 'pk-me']] : []);
 });
 
 it('forgets the device key on logout', async () => {
@@ -687,6 +687,191 @@ const showTab = () => {
   Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
   document.dispatchEvent(new Event('visibilitychange'));
 };
+
+it('keeps the recovery code when a tab recheck happens during registration unlock', async () => {
+  device.key = undefined;
+  history.replaceState(null, '', '/register/tok');
+  let phase = 0;
+  let release!: (value: Me) => void;
+  fakeServer({
+    'GET /api/version': { version: 'dev' },
+    'GET /api/users/me': () => {
+      phase++;
+      if (phase === 1) return new Response(null, { status: 401 });
+      if (phase === 2) return new Promise<Me>(resolve => { release = resolve; });
+      return me;
+    },
+    'GET /api/invites/tok': { needsEmail: false },
+    'POST /api/users': { id: 'me', email: 'me@sea.dog', name: 'Me' },
+    'POST /api/users/login': undefined,
+    'GET /api/chats': [],
+  });
+  render(<App />);
+
+  await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Register' }).disabled).toBe(false));
+  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Me' } });
+  fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'me@sea.dog' } });
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password1' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Register' }));
+  await waitFor(() => expect(release).toBeDefined());
+
+  showTab();
+  await act(async () => {
+    release(me);
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+
+  expect(await screen.findByRole('heading', { name: 'Save your recovery code' })).toBeTruthy();
+  expect(screen.getByLabelText<HTMLInputElement>('Recovery code').value).toBe('CODE-1234');
+});
+
+it('leaves the loading state when the initial account load and a recheck both fail', async () => {
+  let phase = 0;
+  let releaseFirst!: () => void;
+  let releaseSecond!: () => void;
+  fakeServer({
+    'GET /api/version': { version: 'dev' },
+    'GET /api/users/me': () => {
+      phase++;
+      return new Promise<Response>(resolve => {
+        if (phase === 1) releaseFirst = () => resolve(new Response(null, { status: 500 }));
+        else releaseSecond = () => resolve(new Response(null, { status: 503 }));
+      });
+    },
+  });
+  render(<App />);
+  await waitFor(() => expect(releaseFirst).toBeDefined());
+
+  showTab();
+  await waitFor(() => expect(releaseSecond).toBeDefined());
+  await act(async () => {
+    releaseSecond();
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+  await act(async () => {
+    releaseFirst();
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+
+  expect(await screen.findByRole('button', { name: 'Log in' })).toBeTruthy();
+});
+
+it('ignores an account response that finishes after a newer one', async () => {
+  let release!: (value: Me) => void;
+  fakeServer({
+    'GET /api/version': { version: 'dev' },
+    'GET /api/users/me': () => new Promise<Me>(resolve => { release = resolve; }),
+    'GET /api/chats': [],
+  });
+  render(<App />);
+  await waitFor(() => expect(release).toBeDefined());
+
+  fakeServer({
+    'GET /api/version': { version: 'dev' },
+    'GET /api/users/me': { ...me, id: 'other', email: 'other@sea.dog' },
+    'GET /api/chats': [],
+  });
+  showTab();
+  expect(await screen.findByRole('button', { name: 'other@sea.dog' })).toBeTruthy();
+
+  await act(async () => {
+    release(me);
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+  expect(screen.getByRole('button', { name: 'other@sea.dog' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'me@sea.dog' })).toBeNull();
+});
+
+it('ignores an account error from an older load', async () => {
+  let release!: () => void;
+  fakeServer({
+    'GET /api/version': { version: 'dev' },
+    'GET /api/users/me': () => new Promise<Response>(resolve => { release = () => resolve(new Response(null, { status: 401 })); }),
+    'GET /api/chats': [],
+  });
+  render(<App />);
+  await waitFor(() => expect(release).toBeDefined());
+
+  fakeServer({
+    'GET /api/version': { version: 'dev' },
+    'GET /api/users/me': { ...me, id: 'other', email: 'other@sea.dog' },
+    'GET /api/chats': [],
+  });
+  showTab();
+  expect(await screen.findByRole('button', { name: 'other@sea.dog' })).toBeTruthy();
+
+  await act(async () => {
+    release();
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+  expect(screen.getByRole('button', { name: 'other@sea.dog' })).toBeTruthy();
+});
+
+it('does not let an older account load override a fresh login', async () => {
+  let release!: (value: Me) => void;
+  let phase = 0;
+  fakeServer({
+    'GET /api/version': { version: 'dev' },
+    'GET /api/users/me': () => {
+      phase++;
+      if (phase === 1) return new Response(null, { status: 401 });
+      if (phase === 2) return new Promise<Me>(resolve => { release = resolve; });
+      return me;
+    },
+    'POST /api/users/login': undefined,
+    'GET /api/chats': [],
+  });
+  render(<App />);
+  fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'me@sea.dog' } });
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password1' } });
+  showTab();
+  await waitFor(() => expect(release).toBeDefined());
+
+  fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
+  expect(await screen.findByRole('button', { name: 'me@sea.dog' })).toBeTruthy();
+  await act(async () => {
+    release({ ...me, id: 'other', email: 'other@sea.dog' });
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+  expect(screen.getByRole('button', { name: 'me@sea.dog' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'other@sea.dog' })).toBeNull();
+});
+
+it('requires unlock again when the account public key changes', async () => {
+  loggedIn();
+  render(<App />);
+  expect(await screen.findByRole('button', { name: 'me@sea.dog' })).toBeTruthy();
+
+  fakeServer({
+    'GET /api/version': { version: 'dev' },
+    'GET /api/users/me': { ...me, publicKey: 'pk-new', wrappedKey: 'wrap(new password):key' },
+    'GET /api/chats': [],
+  });
+  showTab();
+  expect(await screen.findByRole('heading', { name: 'Unlock your messages' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'me@sea.dog' })).toBeNull();
+
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'new password' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Unlock' }));
+  expect(await screen.findByRole('button', { name: 'me@sea.dog' })).toBeTruthy();
+});
+
+it('keeps the current unlock when storage is empty and the public key is unchanged', async () => {
+  device.key = undefined;
+  loggedIn();
+  render(<App />);
+  expect(await screen.findByRole('heading', { name: 'Unlock your messages' })).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password1' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Unlock' }));
+  expect(await screen.findByRole('button', { name: 'me@sea.dog' })).toBeTruthy();
+
+  await act(async () => {
+    showTab();
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+  expect(screen.getByRole('button', { name: 'me@sea.dog' })).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: 'Unlock your messages' })).toBeNull();
+});
 
 it('switches to whoever the session belongs to when the tab is shown again', async () => {
   loggedIn();

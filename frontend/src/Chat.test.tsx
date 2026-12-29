@@ -564,21 +564,26 @@ it('on the web asks the server only about links that are sent, then adds the pre
   expect([image.type, await image.text()]).toEqual(['image/jpeg', 'x']);
 });
 
-it('in the native apps reads the page itself while the link is typed, so the preview goes out with the message', async () => {
+it('on native asks the server only about links that are sent, never directly or while typing', async () => {
   vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
   calls = fakeServer({
     'GET /api/chats/c1': chat, 'GET /api/chats/c1?from=3': chat, 'POST /api/chats/c1/read': undefined, 'POST /api/chats/c1/messages': { index: 5 },
-    'GET https://a.b/x': () => new Response('<title>A page</title>', { headers: { 'content-type': 'text/html' } }),
+    'GET /api/link-preview?url=https%3A%2F%2Fa.b%2Fx': { title: 'A page' },
+    'PUT /api/chats/c1/messages/5/preview': undefined,
   });
   await renderChat();
-  fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), { target: { value: 'https://a.b/x' } });
-  await waitFor(() => expect(sent('GET', 'https://a.b/x')).toHaveLength(1));
-  await act(() => new Promise(r => setTimeout(r, 20)));
-  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
-
-  await waitFor(() => expect(sent('POST', '/api/chats/c1/messages')).toHaveLength(1));
-  expect(sent('POST', '/api/chats/c1/messages')[0].body).toEqual({ text: 'k0:https://a.b/x', epoch: 0, preview: { title: 'k0:A page', imageId: null } });
+  const box = screen.getByRole('textbox', { name: 'Message' });
+  fireEvent.change(box, { target: { value: 'https://a.b/x' } });
+  await act(() => new Promise(r => setTimeout(r, 400)));
   expect(previewLookups()).toEqual([]);
+  expect(sent('GET', 'https://a.b/x')).toHaveLength(0);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  await waitFor(() => expect(sent('PUT', '/api/chats/c1/messages/5/preview')).toHaveLength(1));
+  expect(sent('POST', '/api/chats/c1/messages')[0].body).toEqual({ text: 'k0:https://a.b/x', epoch: 0 });
+  expect(sent('PUT', '/api/chats/c1/messages/5/preview')[0].body).toEqual({ title: 'k0:A page', imageId: null });
+  expect(previewLookups()).toEqual(['/api/link-preview?url=https%3A%2F%2Fa.b%2Fx']);
+  expect(sent('GET', 'https://a.b/x')).toHaveLength(0);
 });
 
 it('sends right away and adds a preview that wasn’t ready yet once it is, without marking the message edited', async () => {

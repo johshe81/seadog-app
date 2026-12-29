@@ -21,18 +21,19 @@ export async function logIn(email: string, password: string, rememberMe: boolean
 const MISSING_KEY = 'Your security key is missing. Ask an admin to reset your password.';
 
 /** Unlocks this device's private key. */
-export async function unlock(me: Me, password: string): Promise<{ key: PrivateKey }> {
-  if (!me.wrappedKey || !me.publicKey) throw new Error(MISSING_KEY);
+export async function unlock(me: Me, password: string): Promise<{ key: PrivateKey; publicKey: string }> {
+  const { wrappedKey, publicKey } = me;
+  if (!wrappedKey || !publicKey) throw new Error(MISSING_KEY);
   const { wrapKey } = await passwordKeys(password, me.email);
   let key: PrivateKey;
   try {
-    key = await unwrapPrivateKey(me.wrappedKey, wrapKey);
+    key = await unwrapPrivateKey(wrappedKey, wrapKey);
   } catch (e) {
     throw e instanceof KeyFormatError ? e : new Error('Wrong password.');
   }
   // The server hands out this public key to everyone; it must be the one that belongs to this private key.
-  if (!await ownsPublicKey(key, me.publicKey)) throw new Error('Your account’s public key doesn’t match your private key.');
-  return { key };
+  if (!await ownsPublicKey(key, publicKey)) throw new Error('Your account’s public key doesn’t match your private key.');
+  return { key, publicKey };
 }
 
 /** Unwraps this user's private key with their password and wraps it with `to`; also returns the auth key to prove the password. */

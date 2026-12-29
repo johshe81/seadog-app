@@ -1,4 +1,3 @@
-import { Capacitor } from '@capacitor/core';
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { api, apiBase, ApiError, AVATAR_SIDE, displayName, message, type Chat, type EncryptedChat, type Gif, type LinkPreview, type UserView } from './api';
 import { onChatChanged, onTyping } from './chatHub';
@@ -20,7 +19,6 @@ const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 const MAX_FILES_AT_ONCE = 10;
 const PAGE_SIZE = 20;
 const LINK_IMAGE_SIDE = 640;
-const PREVIEW_AFTER_MS = 300;
 // Shown a little longer than the typist's ping interval, so steady typing never flickers off between pings.
 const TYPING_PING_MS = 3000;
 const TYPING_SHOWN_MS = 5000;
@@ -195,8 +193,7 @@ export function ChatView({ chatId, meId, privateKey, friends, onSend, onRead, on
   };
 
   // Built and encrypted by the sender, so readers' devices never fetch the link or tell the server which links they see.
-  // Sending never waits for it: a preview that isn't ready yet is added to the message once it is. The native apps start loading
-  // while the link is typed; a browser asks the server (see pagePreview), so it only does that for links actually sent.
+  // Sending never waits for it: a preview that isn't ready yet is added to the message once it is.
   const previews = useRef(new Map<string, PendingPreview>());
   const previewOf = useCallback((link: string) => {
     const existing = previews.current.get(link);
@@ -212,13 +209,6 @@ export function ChatView({ chatId, meId, privateKey, friends, onSend, onRead, on
     previews.current.set(link, entry);
     return entry;
   }, []);
-  const draftLink = firstLink(text);
-  useEffect(() => {
-    if (!draftLink || !Capacitor.isNativePlatform()) return;
-    const timer = setTimeout(() => previewOf(draftLink), PREVIEW_AFTER_MS);
-    return () => clearTimeout(timer);
-  }, [draftLink, previewOf]);
-
   const seal = async (key: CryptoKey, epoch: number, page: PagePreview | null): Promise<LinkPreview | undefined> => {
     const title = page?.title ? await encryptText(key, page.title, context(chatId, epoch, 'link-title')) : null;
     const imageId = page?.image ? await uploadLinkImage(key, epoch, page.image).catch(() => null) : null;

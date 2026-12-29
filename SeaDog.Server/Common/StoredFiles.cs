@@ -1,4 +1,5 @@
 using Amazon.S3;
+using Wolverine.Attributes;
 
 namespace SeaDog.Server.Common;
 
@@ -8,6 +9,7 @@ public record StoredFileUnused(string Key);
 
 public static class StoredFileUnusedHandler
 {
+    [ScheduleRetry(typeof(Exception), 60, 600, 3600)]
     public static Task Handle(StoredFileUnused msg, IAmazonS3 storage, Storage options, CancellationToken ct) =>
         storage.DeleteObjectAsync(options.Bucket, msg.Key, ct);
 }
