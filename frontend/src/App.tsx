@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import { useActionState, useCallback, useEffect, useRef, useState, useTransition } from 'react';
+import { startTransition, useActionState, useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { flushSync } from 'react-dom';
 import { compressImage } from './compressImage';
 import { changePassword as changeAccountPassword, changeRecoveryCode as changeAccountRecoveryCode, logIn, recover, register, resetPassword, unlock, type LoginStep } from './account';
@@ -188,18 +188,22 @@ function Auth({ onLoggedIn }: { onLoggedIn: (login: Login) => Promise<void> }) {
         return { mode: 'login', email: '', name: '', error: '', notice: PASSWORD_CHANGED };
       }
       if (mode === 'reset') {
-        setNewCode(await resetPassword(resetToken!, email, password));
+        const code = await resetPassword(resetToken!, email, password);
+        // After an await, only a transition shows the next step together with the end of pending; otherwise its button starts out disabled.
+        startTransition(() => setNewCode(code));
         return { ...done(), mode: 'recoveryCode' };
       }
       if (mode === 'recover' || recovering) {
         const typed = recovering ?? { email, code: String(form.get('recoveryCode')), password };
         const result = await recover(typed.email, typed.code, typed.password, recovering ? String(form.get('code')) : '');
         if ('needsCode' in result) {
-          setRecovering(typed);
+          startTransition(() => setRecovering(typed));
           return { ...done(), mode: 'code' };
         }
-        setRecovering(undefined);
-        setNewCode(result.newCode);
+        startTransition(() => {
+          setRecovering(undefined);
+          setNewCode(result.newCode);
+        });
         return { ...done(), mode: 'recoveryCode' };
       }
       if (second) {
@@ -216,7 +220,7 @@ function Auth({ onLoggedIn }: { onLoggedIn: (login: Login) => Promise<void> }) {
       const login = { password, rememberMe: form.has('rememberMe'), recoveryCode };
       const { next, credential } = await logIn(email, password, login.rememberMe);
       if (next) {
-        setSecond({ ...next, email, credential, login });
+        startTransition(() => setSecond({ ...next, email, credential, login }));
         return { ...done(), mode: next.step };
       }
       await onLoggedIn(login);

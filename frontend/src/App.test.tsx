@@ -154,6 +154,19 @@ it('requests an invite instead of registering', async () => {
   expect(calls.filter(c => c.method === 'POST').map(c => [c.path, c.body])).toEqual([['/api/invites', { email: 'me@sea.dog' }]]);
 });
 
+/** Records each step's heading with its button's state in the render that first shows it, which `findBy` may miss. */
+const recordSteps = () => {
+  const seen: string[] = [];
+  let last = '';
+  new MutationObserver(() => {
+    const heading = document.querySelector('h2')?.textContent ?? '';
+    if (heading === last) return;
+    last = heading;
+    seen.push(`${heading}: ${document.querySelector<HTMLButtonElement>('form button:not([type="button"])')?.disabled ? 'disabled' : 'enabled'}`);
+  }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+  return seen;
+};
+
 const secret = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
 
 it('registers through an invite link with keys, sets up two-factor authentication, then shows the recovery code once', async () => {
@@ -213,6 +226,7 @@ it('asks for the authenticator code after the password, and can go back', async 
     'POST /api/users/login': (body: { code?: string }) => body.code ? void (signedIn = true) : { step: 'code' },
     'GET /api/chats': [],
   });
+  const steps = recordSteps();
   render(<App />);
 
   const logIn = async () => {
@@ -226,6 +240,8 @@ it('asks for the authenticator code after the password, and can go back', async 
   await logIn();
   expect(screen.queryByLabelText('Key')).toBeNull();
   fireEvent.change(await screen.findByLabelText('Code'), { target: { value: '123456' } });
+  expect(steps).toContain('Enter your code: enabled');
+  expect(steps).not.toContain('Enter your code: disabled');
   fireEvent.click(screen.getByRole('button', { name: 'Verify' }));
 
   expect(await screen.findByText('Pick a chat or start one with a friend.')).toBeTruthy();
@@ -266,6 +282,7 @@ it('chooses a new password with new keys through a reset link, shows the new rec
     'GET /api/users/me': new Response(null, { status: 401 }),
     'POST /api/password-resets': undefined,
   });
+  const steps = recordSteps();
   render(<App />);
 
   expect(await screen.findByText(/can’t open your old messages/)).toBeTruthy();
@@ -274,6 +291,7 @@ it('chooses a new password with new keys through a reset link, shows the new rec
   fireEvent.click(screen.getByRole('button', { name: 'Save password' }));
 
   expect(await screen.findByLabelText<HTMLInputElement>('Recovery code')).toHaveProperty('value', 'CODE-1234');
+  expect(steps).toContain('Save your recovery code: enabled');
   fireEvent.click(screen.getByRole('button', { name: 'I’ve saved it' }));
 
   expect(await screen.findByText('Password changed. Log in with your new password.')).toBeTruthy();
@@ -322,6 +340,7 @@ it('asks for the authenticator code as its own step when recovering, keeping wha
     'POST /api/users/recovery-key': { recoveryWrappedKey: 'rec:key', needsCode: true },
     'POST /api/users/recover': (body: { code: string }) => body.code === '123456' ? undefined : new Response('{"detail":"Invalid code."}', { status: 401 }),
   });
+  const steps = recordSteps();
   render(<App />);
 
   fireEvent.click(await screen.findByRole('button', { name: 'Forgot your password?' }));
@@ -342,6 +361,7 @@ it('asks for the authenticator code as its own step when recovering, keeping wha
   await enter('123456');
 
   expect(await screen.findByRole('heading', { name: 'Save your recovery code' })).toBeTruthy();
+  expect(steps).toEqual(expect.arrayContaining(['Enter your code: enabled', 'Save your recovery code: enabled']));
   const recovers = calls.filter(c => c.path === '/api/users/recover').map(c => c.body as { code: string; password: string; recoveryAuth: string });
   expect(recovers.map(b => [b.code, b.password, b.recoveryAuth])).toEqual([
     ['000000', 'auth(new password)', 'auth(CODE-1234)'],
