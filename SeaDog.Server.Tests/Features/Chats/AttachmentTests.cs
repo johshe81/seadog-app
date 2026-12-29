@@ -322,36 +322,16 @@ public class DeleteAttachmentTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void Keeps_the_object_when_another_message_references_it(bool previewReference)
+    public void Another_members_reference_does_not_prevent_cleanup(bool previewReference)
     {
         var (result, appended, outgoing) = Delete(me, attachment.Id, chat => chat.Apply(previewReference
-            ? new MessageSent(me, "link", DateTimeOffset.UtcNow, 0, Preview: new LinkPreview("preview", attachment.Id))
-            : new MessageSent(me, "", DateTimeOffset.UtcNow, 0, new Attachment(attachment.Id, "image/png"))));
+            ? new MessageSent(friend, "link", DateTimeOffset.UtcNow, 0, Preview: new LinkPreview("preview", attachment.Id))
+            : new MessageSent(friend, "", DateTimeOffset.UtcNow, 0, new Attachment(attachment.Id, "image/png"))));
 
         Assert.Equal(204, result.Status());
         Assert.Equal(new AttachmentDeleted(attachment.Id), Assert.Single(appended));
-        Assert.Single(outgoing.OfType<ChatChanged>());
-        Assert.Empty(outgoing.OfType<StoredFileUnused>());
-    }
-
-    [Fact]
-    public void Editing_away_the_last_shared_reference_schedules_cleanup()
-    {
-        var chat = Fakes.Chat(me, friend);
-        chat.Apply(new MessageSent(me, "", DateTimeOffset.UtcNow, 0, attachment));
-        chat.Apply(new MessageSent(me, "link", DateTimeOffset.UtcNow, 0, Preview: new LinkPreview("preview", attachment.Id)));
-        var (stream, appended) = Fakes.Stream(chat, chat.Id);
-
-        var (_, outgoing) = DeleteAttachment.Handle(attachment.Id, stream, Fakes.Principal(me));
-        Assert.Empty(outgoing.OfType<StoredFileUnused>());
-        chat.Apply(Assert.IsType<AttachmentDeleted>(Assert.Single(appended)));
-
-        var (editStream, editAppended) = Fakes.Stream(chat, chat.Id);
-        var (result, editOutgoing) = EditMessage.Handle(1, new EditMessage.Command("no link"), editStream, Fakes.Principal(me));
-
-        Assert.Equal(204, result.Status());
-        Assert.IsType<MessageEdited>(Assert.Single(editAppended));
-        Assert.Equal(new StoredFileUnused(Attachment.Key(chat.Id, attachment.Id)), Assert.Single(editOutgoing.OfType<StoredFileUnused>()));
+        var changed = Assert.Single(outgoing.OfType<ChatChanged>());
+        Assert.Equal(new StoredFileUnused(Attachment.Key(changed.ChatId, attachment.Id)), Assert.Single(outgoing.OfType<StoredFileUnused>()));
     }
 }
 

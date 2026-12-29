@@ -688,6 +688,74 @@ const showTab = () => {
   document.dispatchEvent(new Event('visibilitychange'));
 };
 
+it('keeps the recovery code when a tab recheck happens during registration unlock', async () => {
+  device.key = undefined;
+  history.replaceState(null, '', '/register/tok');
+  let phase = 0;
+  let release!: (value: Me) => void;
+  fakeServer({
+    'GET /api/version': { version: 'dev' },
+    'GET /api/users/me': () => {
+      phase++;
+      if (phase === 1) return new Response(null, { status: 401 });
+      if (phase === 2) return new Promise<Me>(resolve => { release = resolve; });
+      return me;
+    },
+    'GET /api/invites/tok': { needsEmail: false },
+    'POST /api/users': { id: 'me', email: 'me@sea.dog', name: 'Me' },
+    'POST /api/users/login': undefined,
+    'GET /api/chats': [],
+  });
+  render(<App />);
+
+  await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Register' }).disabled).toBe(false));
+  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Me' } });
+  fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'me@sea.dog' } });
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password1' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Register' }));
+  await waitFor(() => expect(release).toBeDefined());
+
+  showTab();
+  await act(async () => {
+    release(me);
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+
+  expect(await screen.findByRole('heading', { name: 'Save your recovery code' })).toBeTruthy();
+  expect(screen.getByLabelText<HTMLInputElement>('Recovery code').value).toBe('CODE-1234');
+});
+
+it('leaves the loading state when the initial account load and a recheck both fail', async () => {
+  let phase = 0;
+  let releaseFirst!: () => void;
+  let releaseSecond!: () => void;
+  fakeServer({
+    'GET /api/version': { version: 'dev' },
+    'GET /api/users/me': () => {
+      phase++;
+      return new Promise<Response>(resolve => {
+        if (phase === 1) releaseFirst = () => resolve(new Response(null, { status: 500 }));
+        else releaseSecond = () => resolve(new Response(null, { status: 503 }));
+      });
+    },
+  });
+  render(<App />);
+  await waitFor(() => expect(releaseFirst).toBeDefined());
+
+  showTab();
+  await waitFor(() => expect(releaseSecond).toBeDefined());
+  await act(async () => {
+    releaseSecond();
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+  await act(async () => {
+    releaseFirst();
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+
+  expect(await screen.findByRole('button', { name: 'Log in' })).toBeTruthy();
+});
+
 it('ignores an account response that finishes after a newer one', async () => {
   let release!: (value: Me) => void;
   fakeServer({

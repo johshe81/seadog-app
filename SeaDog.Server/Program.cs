@@ -21,6 +21,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Threading.RateLimiting;
 using Wolverine;
+using Wolverine.ErrorHandling;
 using Wolverine.Http;
 using Wolverine.Marten;
 
@@ -99,6 +100,8 @@ builder.Host.UseWolverine(opts =>
     opts.LocalQueueFor<EventReminderDue>().UseDurableInbox();
     opts.LocalQueueFor<LinkImageCheckDue>().UseDurableInbox();
     opts.LocalQueueFor<StoredFileUnused>().UseDurableInbox();
+    opts.Policies.OnException<AmazonS3Exception>()
+        .ScheduleRetry(TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(10), TimeSpan.FromHours(1));
     opts.LocalQueueFor<SecurityAlert>().UseDurableInbox();
     opts.LocalQueueFor<SignedOutEverywhere>().UseDurableInbox();
     // Typed HttpClients are built by a factory lambda, which Wolverine codegen can't inline.

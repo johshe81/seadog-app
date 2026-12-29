@@ -43,8 +43,10 @@ function App() {
   const [unlocked, setUnlocked] = useState<Unlocked>(null);
   const [recoveryCode, setRecoveryCode] = useState('');
   const accountGeneration = useRef(0);
+  const activeUnlocks = useRef(0);
 
   const loadMe = useCallback(async (onError: (e: unknown) => void = () => setMe(null)) => {
+    if (activeUnlocks.current > 0) return;
     const generation = ++accountGeneration.current;
     let next: Me;
     try {
@@ -65,13 +67,16 @@ function App() {
   // Tabs share one session cookie, so a login, logout or block elsewhere changes who this tab is; recheck when it comes back into view.
   useEffect(() => {
     const recheck = () => {
-      if (document.visibilityState === 'visible') loadMe(e => { if (e instanceof ApiError && e.status === 401) setMe(null); });
+      if (document.visibilityState === 'visible') loadMe(e => {
+        setMe(current => current === undefined || (e instanceof ApiError && e.status === 401) ? null : current);
+      });
     };
     document.addEventListener('visibilitychange', recheck);
     return () => document.removeEventListener('visibilitychange', recheck);
   }, [loadMe]);
 
   const unlockWith = async ({ password, rememberMe, recoveryCode }: Login) => {
+    activeUnlocks.current++;
     const generation = ++accountGeneration.current;
     try {
       const account = await api<Me>('/api/users/me');
@@ -87,6 +92,8 @@ function App() {
       setMe(account);
     } catch (e) {
       if (generation === accountGeneration.current) throw e;
+    } finally {
+      activeUnlocks.current--;
     }
   };
 
