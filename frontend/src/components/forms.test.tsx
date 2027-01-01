@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthForm } from './AuthForm';
 import { ChatList } from './ChatList';
 import { FriendList } from './FriendList';
@@ -303,6 +303,12 @@ describe('UserMenu', () => {
 });
 
 describe('InvitesPage', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 0, 20, 12, 0));
+  });
+  afterEach(() => vi.useRealTimers());
+
   const invites = [
     { id: 'p', email: 'pending@sea.dog', requestedAt: '2026-01-14T10:00:00Z', approved: false },
     { id: 'a', email: 'approved@sea.dog', requestedAt: '2026-11-13T10:00:00Z', approved: true },
