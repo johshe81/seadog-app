@@ -75,6 +75,7 @@ export function AudioPlayer({ src, title, playing, onPlayingChange, onClose }: A
         preload="metadata"
         onPlay={e => { onPlayingChange(true); reportPosition(e.currentTarget); }}
         onPause={e => { onPlayingChange(false); reportPosition(e.currentTarget); }}
+        onEnded={e => { seekTo(e.currentTarget, 0); setTime(0); onPlayingChange(false); }}
         onSeeked={e => reportPosition(e.currentTarget)}
         onTimeUpdate={e => setTime(e.currentTarget.currentTime)}
         onLoadedMetadata={e => { setDuration(e.currentTarget.duration); reportPosition(e.currentTarget); }}

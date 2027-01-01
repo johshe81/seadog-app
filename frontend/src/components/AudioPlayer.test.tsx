@@ -59,6 +59,18 @@ it('asks to toggle from its own play button, and closes', () => {
   expect(onClose).toHaveBeenCalled();
 });
 
+it('rewinds to the beginning when the clip finishes', () => {
+  const { onPlayingChange } = setup(true);
+  const audio = document.querySelector('audio')!;
+  let time = 30;
+  vi.spyOn(audio, 'currentTime', 'get').mockImplementation(() => time);
+  vi.spyOn(audio, 'currentTime', 'set').mockImplementation(v => { time = v; });
+
+  fireEvent(audio, new Event('ended'));
+  expect(time).toBe(0);
+  expect(onPlayingChange).toHaveBeenLastCalledWith(false);
+});
+
 it('reports a blocked play as paused', async () => {
   vi.mocked(HTMLMediaElement.prototype.play).mockRejectedValueOnce(new Error('NotAllowedError'));
   const { onPlayingChange } = setup(true);
